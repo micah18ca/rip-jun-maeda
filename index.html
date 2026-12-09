@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="A space to remember and celebrate Jun Maeda.">
+  <title>Remembering Jun Maeda</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="Remembering Jun Maeda home">JM<span>.</span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+      <span class="menu-toggle-label">Menu</span>
+      <span class="menu-icon" aria-hidden="true"></span>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+      <a href="#about">About</a>
+      <a href="#memories">Memories</a>
+      <a href="#share">Share a memory</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="home" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <p class="eyebrow">A place to remember</p>
+        <h1 id="hero-title">Remembering<br><span>Jun Maeda</span></h1>
+        <p class="hero-intro">Celebrating a life, the stories we carry, and the moments that keep us connected.</p>
+        <a class="button button-light" href="#about">Explore the page <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-mark" aria-hidden="true">想</div>
+      <div class="hero-note" aria-hidden="true">In memory · With gratitude</div>
+    </section>
+
+    <section class="section about-section" id="about" aria-labelledby="about-title">
+      <div class="section-heading">
+        <p class="eyebrow">A life remembered</p>
+        <h2 id="about-title">A little about Jun</h2>
+      </div>
+      <div class="about-copy">
+        <p class="lead">Use this space to introduce Jun in your own words.</p>
+        <p>Share the details that matter most: the things Jun loved, the people who made life brighter, and the ways their presence continues to shape your community. This starter text is here to be replaced with your own story.</p>
+      </div>
+    </section>
+
+    <section class="memories-section" id="memories" aria-labelledby="memories-title">
+      <div class="section memories-inner">
+        <div class="section-heading">
+          <p class="eyebrow">The things we keep</p>
+          <h2 id="memories-title">Moments &amp; memories</h2>
+        </div>
+        <div class="memory-grid">
+          <article class="memory-card">
+            <span class="card-number">01</span>
+            <h3>A favorite story</h3>
+            <p>Add a meaningful anecdote, a small everyday moment, or a story that always makes you smile.</p>
+          </article>
+          <article class="memory-card">
+            <span class="card-number">02</span>
+            <h3>What Jun loved</h3>
+            <p>Write about a favorite place, a passion, a song, or anything that feels unmistakably Jun.</p>
+          </article>
+          <article class="memory-card">
+            <span class="card-number">03</span>
+            <h3>A lasting legacy</h3>
+            <p>Describe what Jun taught you and how their kindness or spirit lives on in others.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="share-section" id="share" aria-labelledby="share-title">
+      <div class="share-content">
+        <p class="eyebrow">Your words belong here</p>
+        <h2 id="share-title">Keep the stories going.</h2>
+        <p>Invite friends and family to contribute their memories. Replace this link with your preferred contact or submission method.</p>
+        <a class="button button-dark" href="mailto:hello@example.com?subject=A%20memory%20of%20Jun">Share a memory <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="share-flower" aria-hidden="true">✳</div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="#home">JM<span>.</span></a>
+    <p>Made with care, in memory of Jun Maeda.</p>
+    <p class="copyright">© <span id="year"></span></p>
+  </footer>
+</body>
+</html>
