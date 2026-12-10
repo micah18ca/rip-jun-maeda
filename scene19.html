@@ -24,6 +24,7 @@
     };
     const mallMusic = "./music/mall.mp3";
     let scene;
+    let leavingForFoodCourt = false;
 
     const lines = [
       { speaker: "YOU", text: "damn im really at the mall" },
@@ -37,7 +38,13 @@
       { speaker: "YOU", text: "so why am i here?" },
       {
         options: [
-          { text: "go to the food court", onSelect: () => scene.exit("./scene20.html") }
+          {
+            text: "go to the food court",
+            onSelect: () => {
+              leavingForFoodCourt = true;
+              return scene.goTo("./scene20.html");
+            }
+          }
         ]
       }
     ];
@@ -54,7 +61,7 @@
     }, { once: true });
 
     window.addEventListener("pageshow", (event) => {
-      if (event.persisted && dialogue.hidden) window.location.reload();
+      if (event.persisted && (dialogue.hidden || leavingForFoodCourt)) window.location.reload();
     });
   </script>
 </body>
