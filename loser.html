@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>You Lose | Love at First Site</title>
+  <link rel="stylesheet" href="./font.css">
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+    }
+
+    .loss-screen {
+      box-sizing: border-box;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: clamp(0.75rem, 3vh, 2rem);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 1rem;
+      background: #1f1526;
+      color: #fff;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.75rem, 13vw, 10rem);
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .restart {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      color: inherit;
+      font-size: clamp(1.5rem, 5vw, 3.5rem);
+      text-decoration: none;
+      text-underline-offset: 0.16em;
+    }
+
+    .restart:hover,
+    .restart:focus-visible {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="loss-screen">
+    <h1>YOU LOSE</h1>
+    <a class="restart" href="./scene1.html">RESTART</a>
+  </main>
+  <audio id="lose-sound" src="./sounds/lose.mp3" preload="auto"></audio>
+  <audio id="hover-sound" src="./sounds/bedeep.mp3" preload="auto"></audio>
+  <audio id="choose-sound" src="./sounds/choose.mp3" preload="auto"></audio>
+
+  <script>
+    const lossScreen = document.querySelector(".loss-screen");
+    const restart = lossScreen.querySelector(".restart");
+    const loseSound = document.querySelector("#lose-sound");
+    const hoverSound = document.querySelector("#hover-sound");
+    const chooseSound = document.querySelector("#choose-sound");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let exiting = false;
+    let lossRetry;
+
+    function playLossSound() {
+      lossRetry?.abort();
+      loseSound.currentTime = 0;
+      loseSound.play().catch((error) => {
+        if (error.name !== "NotAllowedError" || exiting) return;
+        lossRetry = new AbortController();
+        const retry = () => {
+          lossRetry.abort();
+          loseSound.play().catch(() => {});
+        };
+        window.addEventListener("click", retry, { signal: lossRetry.signal });
+        window.addEventListener("keydown", retry, { signal: lossRetry.signal });
+      });
+    }
+
+    restart.addEventListener("pointerenter", (event) => {
+      if (exiting || event.pointerType === "touch") return;
+      hoverSound.currentTime = 0;
+      hoverSound.play().catch(() => {});
+    });
+
+    restart.addEventListener("click", async (event) => {
+      event.preventDefault();
+      if (exiting) return;
+      exiting = true;
+      lossRetry?.abort();
+      chooseSound.play().catch(() => {});
+      lossScreen.style.opacity = "0";
+      if (!reducedMotion.matches) {
+        const fade = lossScreen.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 2000, easing: "ease-in-out", fill: "both"
+        });
+        await fade.finished.catch(() => {});
+        fade.cancel();
+      }
+      window.location.assign(restart.href);
+    });
+
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      exiting = false;
+      lossScreen.style.opacity = "";
+      playLossSound();
+    });
+    playLossSound();
+  </script>
+</body>
+</html>
