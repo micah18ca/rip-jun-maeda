@@ -14,14 +14,17 @@
     }
 
     #jax {
+      /* Let the bottom of the sprite tuck just behind the dialogue panel. */
+      --jax-bottom: max(5rem, calc(min(16.94vw, 31.89dvh) - 1.5dvh));
       position: absolute;
-      inset-block-start: 50%;
+      inset-block-end: var(--jax-bottom);
       inset-inline-start: 50%;
-      transform: translate(-50%, -50%);
+      transform: translateX(-50%) scale(0.94);
+      transform-origin: center bottom;
       width: auto;
       height: auto;
-      max-width: 85vw;
-      max-height: 88dvh;
+      max-width: 80vw;
+      max-height: min(76dvh, calc(98dvh - var(--jax-bottom)));
       object-fit: contain;
       image-rendering: pixelated;
     }
@@ -36,6 +39,10 @@
     }
 
     dialogue-box { z-index: 2; }
+
+    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
+      #jax { --jax-bottom: max(6rem, calc(27.73vw - 0.5rem)); }
+    }
 
     .scene-error {
       position: absolute;
@@ -64,6 +71,11 @@
       src: "./images/bg_laptop_tdac",
       fallback: "./images/bg_laptop_tdac.png",
       alt: "A laptop showing The Amazing Digital Circus."
+    };
+    const bedroomBackground = {
+      src: "./images/bg_bed2.png",
+      fallback: "./images/bg_bed.webp",
+      alt: "A pink bedroom with a guitar, houseplants, and a city view."
     };
     const routeMusic = "./music/yes this is a route.mp3";
     const revealMusic = "./music/welcome to earth.mp3";
@@ -99,10 +111,7 @@
       {
         speaker: unknownSpeaker,
         text: "hey, watch out!",
-        before: () => {
-          scene.cutMusic();
-          return fadeBlackout(true);
-        }
+        before: () => Promise.all([fadeBlackout(true), scene.setMusic(null)])
       },
       { text: "before you hit the ground, you feel a line of short, soft fur across your back" },
       { text: "the impact against your back shifts you back into whatever consciousness you can muster" },
@@ -153,7 +162,7 @@
         before: async () => {
           scene.primeMusic(routeMusic, { restart: true });
           await scene.exit();
-          await scene.enter(returnLines);
+          await scene.enter(returnLines, { background: bedroomBackground, music: routeMusic });
         }
       }
     ];
