@@ -10,7 +10,9 @@
       background-color: #FFB5D5;
       /* The tile uses #FF9BC6 and #FFB5D5. Each source pixel is 8 CSS pixels. */
       background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYAQMAAADaua+7AAAABlBMVEX/m8b/tdVlwP2TAAAARklEQVR4nAXBQREAIQwAse0Of5CAFKQjBQm9P0MvgV4ySuaTdYP6DFI5Nja9cBTOh+tCJZIhR9mNolsMH9PLIikz8Ii78QMmuhsed5s6XgAAAABJRU5ErkJggg==");
-      background-size: 192px 192px;
+      --stripe-tile-size: 192px;
+      background-size: var(--stripe-tile-size) var(--stripe-tile-size);
+      animation: drift-right 36s linear infinite;
       image-rendering: pixelated;
     }
 
@@ -28,7 +30,24 @@
       width: 100%;
       max-width: 605px;
       height: auto;
-      filter: drop-shadow(3px 3px 0 #78284E);
+      animation: hover 4s ease-in-out infinite;
+    }
+
+    @keyframes drift-right {
+      from { background-position: 0 0; }
+      to { background-position: var(--stripe-tile-size) 0; }
+    }
+
+    @keyframes hover {
+      0%, 100% { transform: translateY(6px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body,
+      .logo {
+        animation: none;
+      }
     }
   </style>
 </head>
