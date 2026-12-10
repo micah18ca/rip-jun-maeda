@@ -120,7 +120,10 @@
       { text: "he seems to be dazed a bit" },
       { text: "it seems that he is so comforted by your touch, he’s settled down" },
       { text: "usagi drifts to sleep whilst held in your touch" },
-      { text: "you take him to one of the seats to rest" },
+      {
+        text: "you take him to one of the seats to rest",
+        before: () => scene.setBackground(foodCourtBackground, 0)
+      },
       { text: "after setting him down u try to leave but he crawls onto your lap" },
       usagiLine("i…i think i’m madly in love with you."),
       { speaker: "YOU", text: "oh shucks well, i-i don’t know how to feel about—" },
