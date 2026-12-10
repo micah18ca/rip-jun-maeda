@@ -6,6 +6,7 @@
   <title>Love at First Site | Scene 1</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
+  <script src="./dialogue.js" defer></script>
   <style>
     body {
       margin: 0;
@@ -14,7 +15,6 @@
 
     .scene {
       --scene-fade-duration: 2s;
-      --dialogue-intro-delay: var(--scene-fade-duration);
       position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -41,6 +41,12 @@
       animation: fade-in 1s ease-in-out both;
     }
 
+    .scene-error {
+      margin: 1rem;
+      color: #fff;
+      text-align: center;
+    }
+
     @keyframes fade-in {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -59,26 +65,56 @@
     <img class="bedroom" width="1000" height="560" aria-hidden="true"
          alt="A pink bedroom with a guitar, houseplants, and a city view.">
     <dialogue-box hidden></dialogue-box>
+    <p class="scene-error" role="alert" hidden>The dialogue could not start. Check the browser console for details.</p>
   </main>
 
-  <script src="./dialogue.js"></script>
   <script>
     const scene = document.querySelector(".scene");
     const bedroom = document.querySelector(".bedroom");
     const dialogue = document.querySelector("dialogue-box");
 
-    bedroom.src = "./images/bg_bed2.png";
-    const bedroomReady = bedroom.decode().catch(() => {
-      bedroom.src = "./images/bg_bed.webp";
-      return bedroom.decode().catch(() => {});
-    });
+    function loadBedroomImage(path) {
+      return new Promise((resolve) => {
+        const image = bedroom.cloneNode();
+        const finish = (loaded) => {
+          window.clearTimeout(timer);
+          image.onload = null;
+          image.onerror = null;
+          if (!loaded) image.removeAttribute("src");
+          resolve(loaded ? image : null);
+        };
+        const timer = window.setTimeout(() => finish(false), 2000);
+        image.onload = () => finish(image.naturalWidth > 0);
+        image.onerror = () => finish(false);
+        image.src = path;
+      });
+    }
+
+    const bedroomReady = loadBedroomImage("./images/bg_bed2.png")
+      .then((image) => image ?? loadBedroomImage("./images/bg_bed.webp"));
+
+    async function waitForSceneFade(animation) {
+      if (!animation) return;
+      const remaining = Math.max(0, animation.effect.getComputedTiming().endTime - (animation.currentTime ?? 0));
+      let timer;
+      await Promise.race([
+        animation.finished.catch(() => {}),
+        new Promise((resolve) => { timer = window.setTimeout(resolve, remaining + 250); })
+      ]);
+      window.clearTimeout(timer);
+      if (animation.playState === "running" || animation.playState === "paused") animation.finish();
+    }
 
     async function revealBedroom() {
-      await bedroomReady;
-      if (!bedroom.naturalWidth) return;
-      bedroom.classList.add("is-revealed");
-      bedroom.removeAttribute("aria-hidden");
-      await bedroom.getAnimations()[0]?.finished.catch(() => {});
+      const image = await bedroomReady;
+      if (!image) {
+        console.warn("Neither bedroom image loaded. Continuing with the plain background.");
+        return;
+      }
+      bedroom.replaceWith(image);
+      image.classList.add("is-revealed");
+      image.removeAttribute("aria-hidden");
+      await waitForSceneFade(image.getAnimations()[0]);
     }
 
     async function goOutside() {
@@ -89,7 +125,7 @@
         easing: reducedMotion ? "steps(1, start)" : "ease-in-out",
         fill: "forwards"
       });
-      await exitFade.finished.catch(() => {});
+      await waitForSceneFade(exitFade);
       window.location.assign("./scene18.html");
     }
 
@@ -97,7 +133,7 @@
       if (event.persisted && dialogue.hidden) window.location.reload();
     });
 
-    dialogue.start([
+    const lines = [
       { text: "..." },
       { text: "your eyes remain closed as your consciousness fades in" },
       { text: "you’ve waken up" },
@@ -117,7 +153,20 @@
           { text: "let's...go outside...", onSelect: goOutside }
         ]
       }
-    ]);
+    ];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        if (typeof dialogue.start !== "function") {
+          throw new Error("dialogue.js did not register <dialogue-box>. Check its path and the preceding script errors.");
+        }
+        await waitForSceneFade(scene.getAnimations()[0]);
+        await dialogue.start(lines);
+      } catch (error) {
+        console.error("Could not start Scene 1 dialogue.", error);
+        document.querySelector(".scene-error").hidden = false;
+      }
+    }, { once: true });
   </script>
 </body>
 </html>
