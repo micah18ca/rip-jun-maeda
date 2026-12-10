@@ -1,0 +1,19 @@
+@font-face {
+  font-family: "LoRes 12 OT Narrow";
+  src: url("./font.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --site-font: "LoRes 12 OT Narrow", monospace;
+  font-family: var(--site-font);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
