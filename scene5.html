@@ -99,6 +99,15 @@
       }
     }
 
+    const lossRedirect = {
+      text: "",
+      before: () => {
+        dialogue.close();
+        scene.cutMusic();
+        window.location.assign("./loser.html");
+      }
+    };
+
     const confessLines = [
       { text: "without giving it any second thought, you blurt." },
       { speaker: "YOU", text: "i am madly in love with you." },
@@ -111,14 +120,14 @@
       { text: "last week, when you couldn’t get up and get your amazon package, it was your custom commissioned jax alarm clock that went off and motivated you to get up and get it" },
       { speaker: jaxSpeaker, voice: jaxVoice, text: "???" },
       { text: "you subtly make your way closer to jax" },
-      { speaker: jaxSpeaker, voice: jaxVoice, text: "why don’t you come over here and give mama some sugar?" },
+      { speaker: "YOU", text: "why dont you come over here and give mama some sugar?" },
       { text: "as you make your way closer, you open your arms, close your eyes and pout your lips" },
       { text: "there’s a moment of silence until you hear it." },
       { text: "crash!" },
       { text: "jax has jumped out of your window" },
       { text: "upon rushing to your window, you see she’s already gotten up and began running away into the street" },
       { text: "a runaway truck comes from her side and kills her" },
-      { text: "you lose" }
+      lossRedirect
     ];
 
     const runAwayLines = [
@@ -128,7 +137,7 @@
       { text: "you run out in front of your apartment" },
       { text: "as you catch your breath, you hear a loud horn coming from behind" },
       { text: "a truck destroys you" },
-      { text: "you lose" }
+      lossRedirect
     ];
 
     const returnLines = [
@@ -184,7 +193,7 @@
 
     const openingLines = [
       { text: "you've been laying in filth about 3 hours" },
-      { text: "you scratch your belly as you scarf the last of what’s left in your your family sized chester’s hot fries bag" },
+      { text: "you scratch your belly as you scarf the last of what’s left in your your family sized chester’s hot fries bag*" },
       { text: "you're as fried as ever, on episode 7 of the amazing digital circus" },
       { text: "at this rate, you might think the dangers of the circus threaten you in reality" },
       { text: "a scene with gangle and zooble appears" },
