@@ -51,6 +51,7 @@
     }
 
     main {
+      position: relative;
       box-sizing: border-box;
       display: grid;
       grid-template-rows: 1fr auto 1fr;
@@ -104,6 +105,16 @@
       filter: brightness(0.94);
     }
 
+    .site-credit {
+      position: absolute;
+      inset-inline-start: max(14px, env(safe-area-inset-left));
+      inset-block-end: max(10px, env(safe-area-inset-bottom));
+      margin: 0;
+      color: #692040;
+      font-size: 0.875rem;
+      line-height: 1;
+    }
+
     @keyframes drift-right {
       from { background-position: 0 0; }
       to { background-position: var(--stripe-tile-size) 0; }
@@ -140,44 +151,32 @@
     <button class="play" type="button" aria-label="Play">
       <img src="images/play.png" width="404" height="179" alt="">
     </button>
+    <p class="site-credit">dma final by micah y</p>
   </main>
-  <audio id="site-audio" src="sounds/enter.mp3" preload="auto"></audio>
+  <audio id="entry-sound" src="sounds/enter.mp3" preload="auto"></audio>
+  <audio id="title-music" src="music/title.mp3" preload="auto"></audio>
   <script>
     const entryScreen = document.querySelector(".entry-screen");
     const landing = document.querySelector("main");
-    const audio = document.querySelector("#site-audio");
+    const entrySound = document.querySelector("#entry-sound");
+    const titleMusic = document.querySelector("#title-music");
     const playButton = document.querySelector(".play");
     const playArtwork = playButton.querySelector("img");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let playFeedback;
 
-    function playEntrySound() {
-      return new Promise((resolve) => {
-        function finish() {
-          audio.removeEventListener("ended", finish);
-          audio.removeEventListener("error", finish);
-          resolve();
-        }
-
-        audio.addEventListener("ended", finish);
-        audio.addEventListener("error", finish);
-        audio.play().catch(finish);
-      });
-    }
-
     entryScreen.addEventListener("click", async (event) => {
-      const entrySound = playEntrySound();
+      entrySound.play().catch(() => {});
+      titleMusic.play().catch(() => {});
 
       if (!reducedMotion.matches) {
         const fade = [{ opacity: 1 }, { opacity: 0 }];
-        const textFadeDuration = 220;
         entryScreen.querySelector("span").animate(fade, {
-          duration: textFadeDuration,
+          duration: 220,
           easing: "ease-out",
           fill: "forwards"
         });
         const reveal = entryScreen.animate(fade, {
-          delay: textFadeDuration,
           duration: 480,
           easing: "ease-in-out",
           fill: "forwards"
@@ -188,19 +187,6 @@
       landing.inert = false;
       entryScreen.remove();
       if (event.detail === 0) playButton.focus({ preventScroll: true });
-
-      await entrySound;
-      // Reuse the audio element started by the entry click for the next track.
-      audio.src = "music/title.mp3";
-      try {
-        await audio.play();
-      } catch (error) {
-        if (error.name === "NotAllowedError") {
-          playButton.addEventListener("click", () => {
-            audio.play().catch(() => {});
-          }, { once: true });
-        }
-      }
     }, { once: true });
 
     playButton.addEventListener("click", () => {
