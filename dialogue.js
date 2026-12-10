@@ -1,6 +1,7 @@
 // Load this as a regular script and add <dialogue-box hidden></dialogue-box> to the scene.
 // Link font.css for the site's font. Call start() with { speaker, text } lines and
 // { options: [{ text, onSelect }] } menus. Use line.before for a scene transition.
+// Set line.sfx to a sound file to play beside the typing and background audio.
 (() => {
   const assetUrl = (path) => new URL(path, scriptUrl).href;
   const scriptUrl = document.currentScript.src;
@@ -202,7 +203,7 @@
     }
   }
 
-  async function waitForOpeningFade(animation) {
+  async function waitForFade(animation) {
     if (!animation) return;
 
     const endTime = animation.effect?.getComputedTiming().endTime;
@@ -210,6 +211,216 @@
     await settleWithin(animation.finished.catch(() => {}), finite ? endTime + 250 : 3000);
     if (finite && (animation.playState === "running" || animation.playState === "paused")) {
       animation.finish();
+    }
+  }
+
+  const sceneTransitionDuration = 2000;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const sceneStyles = document.createElement("style");
+  sceneStyles.textContent = `
+    body:has(.dialogue-scene) { margin: 0; background: #000; }
+    .dialogue-scene {
+      position: relative;
+      isolation: isolate;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    .dialogue-scene-background {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  `;
+  document.head.append(sceneStyles);
+
+  async function fadeElement(element, from, to, duration) {
+    element.style.opacity = String(to);
+    if (!duration || reducedMotion.matches) return;
+
+    const animation = element.animate([{ opacity: from }, { opacity: to }], {
+      duration, easing: "ease-in-out", fill: "both"
+    });
+    await waitForFade(animation);
+    animation.cancel();
+  }
+
+  function loadSceneImage(path, alt) {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.className = "dialogue-scene-background";
+      image.alt = alt ?? "";
+      const finish = (loaded) => {
+        window.clearTimeout(timer);
+        image.onload = null;
+        image.onerror = null;
+        if (!loaded) image.removeAttribute("src");
+        resolve(loaded ? image : null);
+      };
+      const timer = window.setTimeout(() => finish(false), 2000);
+      image.onload = () => finish(image.naturalWidth > 0);
+      image.onerror = () => finish(false);
+      image.src = assetUrl(path);
+    });
+  }
+
+  function fadeOutMusic(audio) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const volume = audio.volume;
+      let frame;
+      const end = window.setTimeout(() => {
+        window.cancelAnimationFrame(frame);
+        audio.volume = 0;
+        audio.pause();
+        resolve();
+      }, sceneTransitionDuration);
+      const update = () => {
+        const progress = Math.min(1, (performance.now() - start) / sceneTransitionDuration);
+        audio.volume = volume * (1 - progress);
+        if (progress < 1) frame = window.requestAnimationFrame(update);
+      };
+      frame = window.requestAnimationFrame(update);
+    });
+  }
+
+  class SceneMusic {
+    #volume;
+    #current = null;
+    #pending = null;
+    #switching = null;
+    #gesture;
+
+    constructor(volume) {
+      this.#volume = volume;
+    }
+
+    set(path) {
+      const src = path ? assetUrl(path) : null;
+      const requested = this.#switching ? this.#pending : this.#current;
+      if ((requested?.src ?? null) === src) return this.#switching ?? Promise.resolve();
+
+      const next = src ? new Audio(src) : null;
+      if (next) {
+        next.preload = "auto";
+        next.loop = true;
+        next.volume = this.#volume;
+      }
+      this.#gesture?.abort();
+
+      if (this.#switching) {
+        this.#pending = next;
+        return this.#switching;
+      }
+
+      if (!this.#current || this.#current.paused) {
+        this.#current = next;
+        this.#playCurrent();
+        return Promise.resolve();
+      }
+
+      this.#pending = next;
+      this.#switching = fadeOutMusic(this.#current).then(() => {
+        this.#current = this.#pending;
+        this.#pending = null;
+        this.#switching = null;
+        this.#playCurrent();
+      });
+      return this.#switching;
+    }
+
+    #playCurrent() {
+      const track = this.#current;
+      if (!track) return;
+      track.play().catch((error) => {
+        if (error.name !== "NotAllowedError" || this.#current !== track || this.#switching) return;
+        const gesture = new AbortController();
+        this.#gesture = gesture;
+        const retry = () => {
+          gesture.abort();
+          this.#playCurrent();
+        };
+        window.addEventListener("click", retry, { signal: gesture.signal });
+        window.addEventListener("keydown", retry, { signal: gesture.signal });
+      });
+    }
+  }
+
+  // Background accepts a path or { src, fallback, alt }. Music accepts a looping track path.
+  // Use setBackground() in a line's before callback or setMusic() to cue another song.
+  class DialogueScene {
+    #stage;
+    #dialogue;
+    #music;
+    #openingMusic;
+    #openingBackground;
+    #background = null;
+    #backgroundRequest = 0;
+    #exiting = false;
+
+    constructor(stage, { background = null, color = "#1f1526", music = null, musicVolume = 0.5 } = {}) {
+      this.#stage = stage;
+      this.#dialogue = stage.querySelector("dialogue-box");
+      if (!this.#dialogue) throw new Error("A dialogue scene needs a <dialogue-box>.");
+      this.#openingBackground = background;
+      this.#openingMusic = music;
+      this.#music = new SceneMusic(musicVolume);
+      stage.classList.add("dialogue-scene");
+      stage.style.backgroundColor = color;
+      stage.style.opacity = "0";
+    }
+
+    async enter(lines) {
+      await this.setBackground(this.#openingBackground, 0);
+      if (this.#exiting) return;
+      this.setMusic(this.#openingMusic);
+      await fadeElement(this.#stage, 0, 1, sceneTransitionDuration);
+      if (!this.#exiting) await this.#dialogue.start(lines);
+    }
+
+    async setBackground(background, duration = 1000) {
+      const request = ++this.#backgroundRequest;
+      const details = typeof background === "string" ? { src: background } : background;
+      let image = null;
+      if (details) {
+        image = await loadSceneImage(details.src, details.alt);
+        if (request !== this.#backgroundRequest || this.#exiting) return;
+        if (!image && details.fallback) image = await loadSceneImage(details.fallback, details.alt);
+      }
+      if (request !== this.#backgroundRequest || this.#exiting) return;
+      if (details && !image) {
+        console.warn("The scene background could not load. Continuing with the existing backdrop.");
+        return;
+      }
+
+      const previous = this.#background;
+      this.#background = image;
+      if (image) {
+        this.#stage.append(image);
+        await fadeElement(image, 0, 1, duration);
+      } else if (previous) {
+        await fadeElement(previous, 1, 0, duration);
+      }
+      previous?.remove();
+    }
+
+    setMusic(path) {
+      return this.#music.set(path);
+    }
+
+    async exit(destination) {
+      if (this.#exiting) return;
+      this.#exiting = true;
+      this.#dialogue.close();
+      const opacity = Number(getComputedStyle(this.#stage).opacity);
+      await Promise.all([
+        fadeElement(this.#stage, opacity, 0, sceneTransitionDuration),
+        this.setMusic(null)
+      ]);
+      if (destination) window.location.assign(destination);
     }
   }
 
@@ -330,6 +541,7 @@
     #voice;
     #hoverSound;
     #chooseSound;
+    #lineSounds = new Set();
     #lines = [];
     #lineIndex = -1;
     #run = 0;
@@ -384,7 +596,7 @@
       const openingFade = this.#panel.getAnimations()[0];
       await Promise.all([
         settleWithin(document.fonts.ready, 2000),
-        waitForOpeningFade(openingFade)
+        waitForFade(openingFade)
       ]);
       if (this.#run === run) await this.#next();
     }
@@ -397,6 +609,8 @@
       this.#glyphs = [];
       window.clearTimeout(this.#timer);
       this.#voice.stop();
+      for (const sound of this.#lineSounds) sound.pause();
+      this.#lineSounds.clear();
       this.#resetPanel();
       this.#setConcealed(false);
       this.hidden = true;
@@ -515,6 +729,7 @@
 
     #typeNext() {
       const glyphs = this.#glyphs;
+      if (this.#nextCharacter === 0) this.#playLineSound(this.#lines[this.#lineIndex].sfx);
       if (this.#nextCharacter >= glyphs.length) {
         this.#finishLine();
         return;
@@ -532,6 +747,16 @@
         };
         Promise.resolve(glyph.getAnimations()[0]?.finished).then(finish, finish);
       }
+    }
+
+    #playLineSound(path) {
+      if (!path) return;
+      const effect = new Audio(assetUrl(path));
+      const cleanup = () => this.#lineSounds.delete(effect);
+      this.#lineSounds.add(effect);
+      effect.addEventListener("ended", cleanup, { once: true });
+      effect.addEventListener("error", cleanup, { once: true });
+      effect.play().catch(cleanup);
     }
 
     #finishLine() {
@@ -581,4 +806,5 @@
   }
 
   customElements.define("dialogue-box", DialogueBox);
+  window.DialogueScene = DialogueScene;
 })();
