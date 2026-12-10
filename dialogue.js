@@ -1,3 +1,8 @@
+// Load this as a regular script and add <dialogue-box hidden></dialogue-box> to the scene.
+// Link font.css for the site's font. Call start() with { speaker, text } lines and
+// { options: [{ text, onSelect }] } menus. Use line.before for a scene transition.
+// Set line.sfx to a sound file to play beside the typing and background audio.
+// Set line.voice to use a different typing sound for that line.
 (() => {
   const assetUrl = (path) => new URL(path, scriptUrl).href;
   const scriptUrl = document.currentScript.src;
@@ -215,7 +220,7 @@
   }
 
   const sceneTransitionDuration = 2000;
-  const seamlessNavigationDelay = 1000;
+  const seamlessNavigationDelay = 2000;
   const characterSlideDuration = 2000;
   const characterShakeDuration = 1000;
   const typingInterval = 40;
@@ -619,9 +624,12 @@
       animation.cancel();
     }
 
-    // Keep the current scene visible while the choice sound plays.
+    // Keep the scene visible while the background music fades and the choice sound plays.
     async goTo(destination) {
-      await new Promise((resolve) => window.setTimeout(resolve, seamlessNavigationDelay));
+      await Promise.all([
+        new Promise((resolve) => window.setTimeout(resolve, seamlessNavigationDelay)),
+        this.setMusic(null)
+      ]);
       window.location.assign(destination);
     }
 
