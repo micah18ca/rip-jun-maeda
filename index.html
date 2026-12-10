@@ -172,7 +172,7 @@
     entryScreen.addEventListener("click", async (event) => {
       entrySound.play().catch(() => {});
       entryScreen.querySelector("span").hidden = true;
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      await new Promise((resolve) => window.setTimeout(resolve, 3000));
 
       titleMusic.play().catch(() => {});
       if (!reducedMotion.matches) {
