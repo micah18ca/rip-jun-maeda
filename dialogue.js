@@ -1,0 +1,556 @@
+// Load this as a regular script and add <dialogue-box hidden></dialogue-box> to the scene.
+// Link font.css for the site's font. Call start() with { speaker, text } lines and
+// { options: [{ text, onSelect }] } menus. Use line.before for a scene transition.
+(() => {
+  const assetUrl = (path) => new URL(path, scriptUrl).href;
+  const scriptUrl = document.currentScript.src;
+  const template = document.createElement("template");
+  template.innerHTML = `
+  <style>
+    :host {
+      display: block;
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      width: min(61.1%, 115dvh);
+      margin-inline: auto;
+      margin-block-end: max(0.8dvh, env(safe-area-inset-bottom));
+      font-family: var(--site-font, monospace);
+    }
+
+    :host([hidden]),
+    .advance[hidden] {
+      display: none;
+    }
+
+    .presentation.is-concealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .dialogue {
+      --dialogue-inline-padding: clamp(16px, 3.2vw, 55px);
+      position: relative;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 6.5rem;
+      aspect-ratio: 1017 / 282;
+      padding: clamp(14px, 2vw, 38px) var(--dialogue-inline-padding) clamp(10px, 1.5vw, 28px);
+      background: url("${assetUrl("images/textbox.png")}") center / 100% 100% no-repeat;
+      color: #3b1935;
+      animation: fade-in 750ms ease-in-out var(--dialogue-intro-delay, 0ms) both;
+    }
+
+    .speaker {
+      position: absolute;
+      inset-inline-start: clamp(12px, 1.5vw, 28px);
+      inset-block-end: 100%;
+      margin: 0 0 0.05em;
+      color: #fff;
+      font-size: clamp(1.25rem, 2.75vw, 2.75rem);
+      line-height: 1;
+    }
+
+    .dialogue-text,
+    .choices {
+      margin: 0;
+      font-size: clamp(1rem, min(2.7vw, 5dvh), 2.6rem);
+      line-height: 1.2;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    .glyph {
+      opacity: 0;
+    }
+
+    .glyph.is-visible {
+      opacity: 1;
+      animation: fade-in 45ms linear both;
+    }
+
+    .dialogue[data-ready] .glyph {
+      opacity: 1;
+      animation: none;
+    }
+
+    .choices {
+      display: grid;
+      gap: 0.5em;
+      min-inline-size: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .choices[hidden] {
+      display: none;
+    }
+
+    .choice {
+      justify-self: start;
+      max-width: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .choice:hover,
+    .choice:focus-visible,
+    .choice[aria-pressed="true"] {
+      text-decoration: underline;
+      text-underline-offset: 0.16em;
+    }
+
+    .end-heart {
+      display: block;
+      align-self: flex-end;
+      width: clamp(24px, 4.8%, 54px);
+      height: auto;
+      margin-block-start: auto;
+      margin-inline-end: calc(clamp(7px, 1vw, 20px) - var(--dialogue-inline-padding));
+      visibility: hidden;
+      image-rendering: pixelated;
+    }
+
+    .dialogue[data-ready] .end-heart {
+      visibility: visible;
+    }
+
+    .advance {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .advance[aria-disabled="false"] {
+      cursor: pointer;
+    }
+
+    .advance:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: -4px;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
+      :host {
+        width: calc(100% - 24px);
+        margin-block-end: max(12px, env(safe-area-inset-bottom));
+      }
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dialogue,
+      .glyph.is-visible {
+        animation: none;
+      }
+    }
+  </style>
+  <div class="presentation">
+    <div class="dialogue">
+      <p class="speaker" aria-hidden="true" hidden></p>
+      <p class="dialogue-text" aria-hidden="true"></p>
+      <fieldset class="choices" aria-label="Choose an option" hidden></fieldset>
+      <img class="end-heart" src="${assetUrl("images/endheart.png")}" width="131" height="119" alt="">
+    </div>
+    <p class="visually-hidden" role="status" aria-atomic="true"></p>
+  </div>
+  <button class="advance" type="button" aria-label="Continue dialogue" aria-disabled="true"></button>
+  <audio class="voice" src="${assetUrl("sounds/speak_user.mp3")}" preload="auto"></audio>
+  <audio class="hover-sound" src="${assetUrl("sounds/bedeep.mp3")}" preload="auto"></audio>
+  <audio class="choose-sound" src="${assetUrl("sounds/choose.mp3")}" preload="auto"></audio>
+  `;
+
+  function restartSound(audio) {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  }
+
+  class TypingVoice {
+    #media;
+    #context;
+    #buffer;
+    #active;
+    #mediaTimer;
+
+    constructor(media) {
+      this.#media = media;
+      if (typeof AudioContext !== "function" || location.protocol === "file:") return;
+
+      this.#context = new AudioContext();
+      fetch(media.src)
+        .then((response) => {
+          if (!response.ok) throw new Error("Could not load the dialogue sound");
+          return response.arrayBuffer();
+        })
+        .then((data) => this.#context.decodeAudioData(data))
+        .then((buffer) => { this.#buffer = buffer; })
+        .catch(() => {});
+    }
+
+    unlock() {
+      if (this.#context?.state === "suspended") this.#context.resume().catch(() => {});
+    }
+
+    play() {
+      this.#fadeBuffer();
+      const context = this.#context;
+      if (!this.#buffer || context.state !== "running") {
+        this.#fadeMedia(true);
+        return;
+      }
+      if (!this.#media.paused) this.#fadeMedia();
+
+      const source = context.createBufferSource();
+      const volume = context.createGain();
+      const gain = volume.gain;
+      const start = context.currentTime;
+      const end = start + this.#buffer.duration;
+      const ramp = Math.min(0.008, this.#buffer.duration / 3);
+      source.buffer = this.#buffer;
+      source.connect(volume);
+      volume.connect(context.destination);
+      gain.setValueAtTime(0, start);
+      gain.linearRampToValueAtTime(1, start + ramp);
+      gain.setValueAtTime(1, end - ramp);
+      gain.linearRampToValueAtTime(0, end);
+      this.#active = { source, gain, start, end, ramp };
+
+      source.addEventListener("ended", () => {
+        source.disconnect();
+        volume.disconnect();
+        if (this.#active?.source === source) this.#active = null;
+      }, { once: true });
+      source.start(start);
+    }
+
+    stop() {
+      this.#fadeBuffer();
+      this.#fadeMedia();
+    }
+
+    #fadeBuffer() {
+      if (!this.#active) return;
+      const { source, gain, start, end, ramp } = this.#active;
+      this.#active = null;
+
+      const now = this.#context.currentTime;
+      if (now >= end) return;
+
+      const currentGain = Math.min(1, (now - start) / ramp, (end - now) / ramp);
+      const stopAt = Math.min(now + ramp, end);
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(currentGain, now);
+      gain.linearRampToValueAtTime(0, stopAt);
+      source.stop(stopAt);
+    }
+
+    #fadeMedia(restart = false) {
+      const media = this.#media;
+      window.clearInterval(this.#mediaTimer);
+      const finish = () => {
+        media.pause();
+        media.volume = 1;
+        if (restart) restartSound(media);
+      };
+      if (media.paused) {
+        finish();
+        return;
+      }
+
+      // Local files can use the media element without fetching or decoding the clip.
+      const initialVolume = media.volume;
+      let stepsLeft = 3;
+      this.#mediaTimer = window.setInterval(() => {
+        stepsLeft -= 1;
+        media.volume = initialVolume * stepsLeft / 3;
+        if (stepsLeft === 0) {
+          window.clearInterval(this.#mediaTimer);
+          this.#mediaTimer = window.setTimeout(finish, 4);
+        }
+      }, 4);
+    }
+  }
+
+  class DialogueBox extends HTMLElement {
+    #presentation;
+    #panel;
+    #text;
+    #speaker;
+    #choices;
+    #advance;
+    #announcement;
+    #voice;
+    #hoverSound;
+    #chooseSound;
+    #lines = [];
+    #lineIndex = -1;
+    #run = 0;
+    #state = "closed";
+    #concealed = false;
+    #returnFocus;
+    #choicePending = false;
+    #glyphs = [];
+    #nextCharacter = 0;
+    #timer;
+
+    constructor() {
+      super();
+      const shadow = this.attachShadow({ mode: "open" });
+      shadow.append(template.content.cloneNode(true));
+      this.#presentation = shadow.querySelector(".presentation");
+      this.#panel = shadow.querySelector(".dialogue");
+      this.#text = shadow.querySelector(".dialogue-text");
+      this.#speaker = shadow.querySelector(".speaker");
+      this.#choices = shadow.querySelector(".choices");
+      this.#advance = shadow.querySelector(".advance");
+      this.#announcement = shadow.querySelector("[role='status']");
+      this.#voice = new TypingVoice(shadow.querySelector(".voice"));
+      this.#hoverSound = shadow.querySelector(".hover-sound");
+      this.#chooseSound = shadow.querySelector(".choose-sound");
+      this.#advance.addEventListener("click", this.#handleAdvance);
+    }
+
+    connectedCallback() {
+      window.addEventListener("keydown", this.#handleSpace);
+    }
+
+    disconnectedCallback() {
+      window.removeEventListener("keydown", this.#handleSpace);
+      this.close();
+    }
+
+    // Omit speaker for narration. A line's before callback can reveal art or play a scene effect.
+    // An options entry accepts one to three { text, onSelect } choices.
+    async start(lines) {
+      if (lines.some(({ options }) => options && (options.length < 1 || options.length > 3))) {
+        throw new RangeError("Dialogue menus support one to three choices.");
+      }
+
+      this.close();
+      const run = this.#run;
+      this.#lines = lines;
+      this.#lineIndex = -1;
+      this.#state = "waiting";
+      this.hidden = false;
+      this.#updateControls();
+      const openingFade = this.#panel.getAnimations()[0];
+      await Promise.all([document.fonts.ready, openingFade?.finished.catch(() => {})]);
+      if (this.#run === run) await this.#next();
+    }
+
+    close() {
+      this.#run += 1;
+      this.#state = "closed";
+      this.#choicePending = false;
+      this.#returnFocus = null;
+      this.#glyphs = [];
+      window.clearTimeout(this.#timer);
+      this.#voice.stop();
+      this.#resetPanel();
+      this.#setConcealed(false);
+      this.hidden = true;
+    }
+
+    #resetPanel() {
+      this.#panel.removeAttribute("data-ready");
+      this.#text.replaceChildren();
+      this.#speaker.hidden = true;
+      this.#choices.hidden = true;
+      this.#choices.replaceChildren();
+      this.#announcement.textContent = "";
+    }
+
+    #updateControls() {
+      const labels = {
+        waiting: "Continue dialogue",
+        typing: "Finish displaying this line",
+        ready: "Continue dialogue"
+      };
+      this.#advance.hidden = this.#state === "choices" && !this.#concealed;
+      this.#advance.setAttribute("aria-disabled", String(this.#state === "waiting" && !this.#concealed));
+      this.#advance.setAttribute("aria-label", this.#concealed ? "Show dialogue" : labels[this.#state] ?? "Continue dialogue");
+    }
+
+    #setConcealed(concealed) {
+      this.#concealed = concealed;
+      this.#presentation.classList.toggle("is-concealed", concealed);
+      this.#presentation.inert = concealed;
+      this.#updateControls();
+    }
+
+    #toggle() {
+      if (this.#concealed) {
+        this.#setConcealed(false);
+        this.#returnFocus?.focus({ preventScroll: true });
+        this.#returnFocus = null;
+        if (this.#state === "typing") this.#typeNext();
+        return;
+      }
+
+      const focused = this.shadowRoot.activeElement;
+      this.#returnFocus = this.#presentation.contains(focused) ? focused : null;
+      window.clearTimeout(this.#timer);
+      this.#voice.stop();
+      this.#hoverSound.pause();
+      this.#setConcealed(true);
+      if (this.#returnFocus) this.#advance.focus({ preventScroll: true });
+    }
+
+    #handleSpace = (event) => {
+      if (this.#state === "closed" || event.defaultPrevented || event.key !== " " ||
+          event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.composedPath()[0];
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
+
+      event.preventDefault();
+      if (event.repeat) return;
+      this.#voice.unlock();
+      this.#toggle();
+    };
+
+    #handleAdvance = (event) => {
+      this.#voice.unlock();
+      if (this.#concealed) {
+        this.#toggle();
+      } else if (this.#state === "typing") {
+        this.#voice.stop();
+        this.#finishLine();
+      } else if (this.#state === "ready") {
+        this.#next(event.detail === 0);
+      }
+    };
+
+    async #next(fromKeyboard = false) {
+      const line = this.#lines[++this.#lineIndex];
+      if (!line) {
+        this.close();
+        return;
+      }
+
+      this.#resetPanel();
+      this.#voice.stop();
+      if (line.options) {
+        this.#showChoices(line.options, fromKeyboard);
+        return;
+      }
+
+      this.#state = "waiting";
+      this.#updateControls();
+      this.#speaker.textContent = line.speaker ?? "";
+      this.#speaker.hidden = !line.speaker;
+
+      if (line.before) {
+        const run = this.#run;
+        await line.before();
+        if (this.#run !== run) return;
+      }
+
+      this.#glyphs = Array.from(line.text, (character) => {
+        const glyph = document.createElement("span");
+        glyph.className = "glyph";
+        glyph.textContent = character;
+        return glyph;
+      });
+      this.#text.replaceChildren(...this.#glyphs);
+      this.#nextCharacter = 0;
+      this.#state = "typing";
+      this.#updateControls();
+      if (!this.#concealed) this.#typeNext();
+    }
+
+    #typeNext() {
+      const glyphs = this.#glyphs;
+      if (this.#nextCharacter >= glyphs.length) {
+        this.#finishLine();
+        return;
+      }
+
+      const glyph = glyphs[this.#nextCharacter++];
+      glyph.classList.add("is-visible");
+      if (glyph.textContent.trim()) this.#voice.play();
+
+      if (this.#nextCharacter < glyphs.length) {
+        this.#timer = window.setTimeout(() => this.#typeNext(), 44);
+      } else {
+        const finish = () => {
+          if (this.#glyphs === glyphs && !this.#concealed && this.#state === "typing") this.#finishLine();
+        };
+        Promise.resolve(glyph.getAnimations()[0]?.finished).then(finish, finish);
+      }
+    }
+
+    #finishLine() {
+      window.clearTimeout(this.#timer);
+      this.#state = "ready";
+      this.#panel.setAttribute("data-ready", "");
+      this.#updateControls();
+      const { speaker, text } = this.#lines[this.#lineIndex];
+      this.#announcement.textContent = speaker ? speaker + ": " + text : text;
+    }
+
+    #showChoices(options, fromKeyboard) {
+      this.#state = "choices";
+      this.#choices.hidden = false;
+      for (const option of options) {
+        const button = document.createElement("button");
+        button.className = "choice";
+        button.type = "button";
+        button.textContent = option.text;
+        button.setAttribute("aria-pressed", "false");
+        button.addEventListener("pointerenter", (event) => {
+          if (event.pointerType !== "touch") restartSound(this.#hoverSound);
+        });
+        button.addEventListener("click", () => this.#selectOption(option, button));
+        this.#choices.append(button);
+      }
+      this.#updateControls();
+      if (fromKeyboard && !this.#concealed) this.#choices.firstElementChild.focus({ preventScroll: true });
+    }
+
+    async #selectOption(option, button) {
+      if (this.#choicePending || button.getAttribute("aria-pressed") === "true") return;
+      for (const choice of this.#choices.children) {
+        choice.setAttribute("aria-pressed", String(choice === button));
+      }
+      restartSound(this.#chooseSound);
+      if (!option.onSelect) return;
+
+      const run = this.#run;
+      this.#choicePending = true;
+      try {
+        await option.onSelect();
+      } finally {
+        if (run === this.#run) this.#choicePending = false;
+      }
+    }
+  }
+
+  customElements.define("dialogue-box", DialogueBox);
+})();
