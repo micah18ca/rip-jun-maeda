@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>love at first site</title>
+  <title>Love at First Site | Scene 1</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <style>
     body {
+      --scene-fade-duration: 2s;
       margin: 0;
-      background: #1f1526;
+      background: #000;
     }
 
     .scene {
@@ -21,6 +22,8 @@
       align-content: end;
       justify-items: center;
       overflow: hidden;
+      background: #1f1526;
+      animation: fade-in var(--scene-fade-duration) ease-in-out both;
     }
 
     .bedroom {
@@ -32,6 +35,7 @@
     }
 
     .dialogue {
+      --dialogue-inline-padding: clamp(16px, 3.2vw, 55px);
       position: relative;
       box-sizing: border-box;
       display: flex;
@@ -41,9 +45,10 @@
       min-height: 6.5rem;
       aspect-ratio: 1017 / 282;
       margin-block-end: max(0.8dvh, env(safe-area-inset-bottom));
-      padding: clamp(14px, 2vw, 38px) clamp(16px, 3.2vw, 55px) clamp(10px, 1.5vw, 28px);
+      padding: clamp(14px, 2vw, 38px) var(--dialogue-inline-padding) clamp(10px, 1.5vw, 28px);
       background: url("./images/textbox.png") center / 100% 100% no-repeat;
       color: #3b1935;
+      animation: fade-in 750ms ease-in-out var(--scene-fade-duration) both;
     }
 
     .dialogue-text {
@@ -55,24 +60,20 @@
     }
 
     .glyph {
-      position: relative;
-      top: -0.22em;
-      left: 0.16em;
-      opacity: 0;
-      transition: opacity 90ms linear, top 90ms ease-out, left 90ms ease-out;
+      visibility: hidden;
     }
 
     .glyph.is-visible {
-      top: 0;
-      left: 0;
-      opacity: 1;
+      visibility: visible;
     }
 
     .end-heart {
       display: block;
+      align-self: flex-end;
       width: clamp(24px, 4.8%, 54px);
       height: auto;
       margin-block-start: auto;
+      margin-inline-end: calc(clamp(7px, 1vw, 20px) - var(--dialogue-inline-padding));
       visibility: hidden;
       image-rendering: pixelated;
     }
@@ -119,11 +120,15 @@
       }
     }
 
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .glyph {
-        top: 0;
-        left: 0;
-        transition: none;
+      .scene,
+      .dialogue {
+        animation: none;
       }
     }
   </style>
@@ -152,7 +157,6 @@
       "why do people actually say that?"
     ];
     const characterDelay = 44;
-    const glyphFadeDuration = 90;
     const dialogue = document.querySelector(".dialogue");
     const dialogueText = document.querySelector(".dialogue-text");
     const advance = document.querySelector(".advance");
@@ -189,12 +193,10 @@
           return;
         }
 
-        window.setTimeout(() => {
-          dialogue.setAttribute("data-ready", "");
-          advance.setAttribute("aria-disabled", "false");
-          advance.setAttribute("aria-label", lineIndex === lines.length - 1 ? "Dismiss dialogue" : "Continue dialogue");
-          announcement.textContent = line;
-        }, glyphFadeDuration);
+        dialogue.setAttribute("data-ready", "");
+        advance.setAttribute("aria-disabled", "false");
+        advance.setAttribute("aria-label", lineIndex === lines.length - 1 ? "Dismiss dialogue" : "Continue dialogue");
+        announcement.textContent = line;
       }
 
       revealNext();
@@ -213,7 +215,8 @@
       showLine();
     });
 
-    document.fonts.ready.then(showLine);
+    const dialogueReveal = dialogue.getAnimations()[0];
+    Promise.all([document.fonts.ready, dialogueReveal?.finished.catch(() => {})]).then(showLine);
   </script>
 </body>
 </html>
