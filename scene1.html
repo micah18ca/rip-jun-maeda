@@ -88,7 +88,10 @@
             onSelect: async () => {
               await scene.exit();
               stage.setAttribute("aria-label", "Laptop scene");
-              await scene.enter(laptopLines, { background: laptopBackground });
+              await scene.enter(laptopLines, {
+                background: laptopBackground,
+                music: "./music/welcome to earth.mp3"
+              });
             }
           },
           { text: "let's...go outside...", onSelect: () => scene.exit("./scene18.html") }
