@@ -9,7 +9,6 @@
   <script src="./dialogue.js" defer></script>
   <style>
     body { margin: 0; background: #000; }
-    dialogue-box.is-thought { font-style: italic; }
   </style>
 </head>
 <body>
@@ -62,7 +61,14 @@
       { text: "you hear jax’s voice escape in tears" },
       { speaker: "YOU", text: "you’re safe with me" },
       { speaker: "YOU", text: "you’re my jax toy…" },
-      { text: "Congrats, you found love." }
+      {
+        text: "",
+        before: () => {
+          dialogue.close();
+          scene.cutMusic();
+          window.location.assign("./win1.html");
+        }
+      }
     ].map(({ thought = false, before, ...line }) => ({
       ...line,
       before: () => {
@@ -73,6 +79,9 @@
 
     document.addEventListener("DOMContentLoaded", async () => {
       try {
+        const thoughtStyle = document.createElement("style");
+        thoughtStyle.textContent = ":host(.is-thought) .dialogue-text { font-style: italic; }";
+        dialogue.shadowRoot.append(thoughtStyle);
         scene = new DialogueScene(stage, { background: bedroomBackground });
         await scene.enter(lines, { instant: true });
       } catch (error) {
