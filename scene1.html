@@ -8,12 +8,13 @@
   <link rel="stylesheet" href="./font.css">
   <style>
     body {
-      --scene-fade-duration: 2s;
       margin: 0;
       background: #000;
     }
 
     .scene {
+      --scene-fade-duration: 2s;
+      --dialogue-intro-delay: var(--scene-fade-duration);
       position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -40,140 +41,6 @@
       animation: fade-in 1s ease-in-out both;
     }
 
-    .dialogue {
-      --dialogue-inline-padding: clamp(16px, 3.2vw, 55px);
-      position: relative;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      width: min(61.1%, 115dvh);
-      min-height: 6.5rem;
-      aspect-ratio: 1017 / 282;
-      margin-block-end: max(0.8dvh, env(safe-area-inset-bottom));
-      padding: clamp(14px, 2vw, 38px) var(--dialogue-inline-padding) clamp(10px, 1.5vw, 28px);
-      background: url("./images/textbox.png") center / 100% 100% no-repeat;
-      color: #3b1935;
-      animation: fade-in 750ms ease-in-out var(--scene-fade-duration) both;
-    }
-
-    .speaker {
-      position: absolute;
-      inset-inline-start: clamp(12px, 1.5vw, 28px);
-      inset-block-end: 100%;
-      margin: 0 0 0.05em;
-      color: #fff;
-      font-size: clamp(1.25rem, 2.75vw, 2.75rem);
-      line-height: 1;
-    }
-
-    .dialogue-text,
-    .choices {
-      margin: 0;
-      font-size: clamp(1rem, min(2.7vw, 5dvh), 2.6rem);
-      line-height: 1.2;
-      text-align: left;
-      overflow-wrap: anywhere;
-    }
-
-    .glyph {
-      opacity: 0;
-    }
-
-    .glyph.is-visible {
-      opacity: 1;
-      animation: fade-in 45ms linear both;
-    }
-
-    .dialogue[data-ready] .glyph {
-      opacity: 1;
-      animation: none;
-    }
-
-    .choices {
-      display: grid;
-      gap: 0.5em;
-      min-inline-size: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    .choices[hidden] {
-      display: none;
-    }
-
-    .choice {
-      justify-self: start;
-      max-width: 100%;
-      border: 0;
-      padding: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .choice:hover,
-    .choice:focus-visible,
-    .choice[aria-pressed="true"] {
-      text-decoration: underline;
-      text-underline-offset: 0.16em;
-    }
-
-    .end-heart {
-      display: block;
-      align-self: flex-end;
-      width: clamp(24px, 4.8%, 54px);
-      height: auto;
-      margin-block-start: auto;
-      margin-inline-end: calc(clamp(7px, 1vw, 20px) - var(--dialogue-inline-padding));
-      visibility: hidden;
-      image-rendering: pixelated;
-    }
-
-    .dialogue[data-ready] .end-heart {
-      visibility: visible;
-    }
-
-    .advance {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      background: transparent;
-    }
-
-    .advance[aria-disabled="false"] {
-      cursor: pointer;
-    }
-
-    .advance:focus-visible {
-      outline: 2px solid #fff;
-      outline-offset: -4px;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
-      .dialogue {
-        width: calc(100% - 24px);
-        margin-block-end: max(12px, env(safe-area-inset-bottom));
-      }
-    }
-
     @keyframes fade-in {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -181,9 +48,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .scene,
-      .dialogue,
-      .bedroom.is-revealed,
-      .glyph.is-visible {
+      .bedroom.is-revealed {
         animation: none;
       }
     }
@@ -193,23 +58,46 @@
   <main class="scene" aria-label="Bedroom scene">
     <img class="bedroom" width="1000" height="560" aria-hidden="true"
          alt="A pink bedroom with a guitar, houseplants, and a city view.">
-    <div class="dialogue">
-      <p class="speaker" aria-hidden="true" hidden></p>
-      <p class="dialogue-text" aria-hidden="true"></p>
-      <fieldset class="choices" aria-label="How will you spend the day?" hidden>
-        <button class="choice" id="stay-inside" type="button" aria-pressed="false">let's stay inside!</button>
-        <button class="choice" id="go-outside" type="button">let's...go outside...</button>
-      </fieldset>
-      <img class="end-heart" src="./images/endheart.png" width="131" height="119" alt="">
-    </div>
-    <button class="advance" type="button" aria-label="Continue dialogue" aria-disabled="true"></button>
-    <p class="visually-hidden" role="status" aria-atomic="true"></p>
+    <dialogue-box hidden></dialogue-box>
   </main>
-  <audio id="voice" src="./sounds/speak_user.mp3" preload="auto"></audio>
-  <audio id="choice-hover" src="./sounds/hover.mp3" preload="auto"></audio>
 
+  <script src="./dialogue.js"></script>
   <script>
-    const lines = [
+    const scene = document.querySelector(".scene");
+    const bedroom = document.querySelector(".bedroom");
+    const dialogue = document.querySelector("dialogue-box");
+
+    bedroom.src = "./images/bg_bed2.png";
+    const bedroomReady = bedroom.decode().catch(() => {
+      bedroom.src = "./images/bg_bed.webp";
+      return bedroom.decode().catch(() => {});
+    });
+
+    async function revealBedroom() {
+      await bedroomReady;
+      if (!bedroom.naturalWidth) return;
+      bedroom.classList.add("is-revealed");
+      bedroom.removeAttribute("aria-hidden");
+      await bedroom.getAnimations()[0]?.finished.catch(() => {});
+    }
+
+    async function goOutside() {
+      dialogue.close();
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const exitFade = scene.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 1000,
+        easing: reducedMotion ? "steps(1, start)" : "ease-in-out",
+        fill: "forwards"
+      });
+      await exitFade.finished.catch(() => {});
+      window.location.assign("./scene18.html");
+    }
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && dialogue.hidden) window.location.reload();
+    });
+
+    dialogue.start([
       { text: "..." },
       { text: "your eyes remain closed as your consciousness fades in" },
       { text: "you’ve waken up" },
@@ -221,240 +109,15 @@
       { speaker: "YOU", text: "…" },
       { speaker: "YOU", text: "i guess i’ll never know…" },
       { text: "you get up and go wash up…" },
-      { text: "this is your bedroom.", revealBedroom: true },
-      { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" }
-    ];
-    const characterDelay = 44;
-    const voiceRamp = 0.008;
-    const scene = document.querySelector(".scene");
-    const dialogue = document.querySelector(".dialogue");
-    const dialogueText = document.querySelector(".dialogue-text");
-    const advance = document.querySelector(".advance");
-    const announcement = document.querySelector("[role='status']");
-    const speaker = document.querySelector(".speaker");
-    const bedroom = document.querySelector(".bedroom");
-    const choices = document.querySelector(".choices");
-    const voice = document.querySelector("#voice");
-    const choiceHover = document.querySelector("#choice-hover");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const voiceContext = typeof AudioContext === "function" && location.protocol !== "file:"
-      ? new AudioContext() : null;
-    let voiceBuffer;
-    let activeVoice;
-    let mediaFadeTimer;
-    let lineIndex = 0;
-    let finishTyping;
-
-    if (voiceContext) {
-      fetch(voice.src)
-        .then((response) => {
-          if (!response.ok) throw new Error("Could not load the dialogue sound");
-          return response.arrayBuffer();
-        })
-        .then((data) => voiceContext.decodeAudioData(data))
-        .then((buffer) => { voiceBuffer = buffer; })
-        .catch(() => {});
-    }
-
-    bedroom.src = "./images/bg_bed2.png";
-    const bedroomReady = bedroom.decode().catch(() => {
-      bedroom.src = "./images/bg_bed.webp";
-      return bedroom.decode().catch(() => {});
-    });
-
-    function fadeMediaVoice(restart = false) {
-      window.clearInterval(mediaFadeTimer);
-      const finish = () => {
-        voice.pause();
-        voice.volume = 1;
-        if (restart) {
-          voice.currentTime = 0;
-          voice.play().catch(() => {});
-        }
-      };
-
-      if (voice.paused) {
-        finish();
-        return;
+      { text: "this is your bedroom.", before: revealBedroom },
+      { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" },
+      {
+        options: [
+          { text: "let's stay inside!" },
+          { text: "let's...go outside...", onSelect: goOutside }
+        ]
       }
-
-      const initialVolume = voice.volume;
-      let stepsLeft = 3;
-      mediaFadeTimer = window.setInterval(() => {
-        stepsLeft -= 1;
-        voice.volume = initialVolume * stepsLeft / 3;
-        if (stepsLeft === 0) {
-          window.clearInterval(mediaFadeTimer);
-          mediaFadeTimer = window.setTimeout(finish, 4);
-        }
-      }, 4);
-    }
-
-    function fadeActiveVoice() {
-      if (!activeVoice) return;
-
-      const { source, gain, start, end, ramp } = activeVoice;
-      activeVoice = null;
-      const now = voiceContext.currentTime;
-      if (now >= end) return;
-
-      const currentGain = Math.min(1, (now - start) / ramp, (end - now) / ramp);
-      const stopAt = Math.min(now + ramp, end);
-      gain.cancelScheduledValues(now);
-      gain.setValueAtTime(currentGain, now);
-      gain.linearRampToValueAtTime(0, stopAt);
-      source.stop(stopAt);
-    }
-
-    function playLetterSound() {
-      fadeActiveVoice();
-      if (!voiceBuffer || voiceContext.state !== "running") {
-        fadeMediaVoice(true);
-        return;
-      }
-      if (!voice.paused) fadeMediaVoice();
-
-      const source = voiceContext.createBufferSource();
-      const volume = voiceContext.createGain();
-      const gain = volume.gain;
-      const start = voiceContext.currentTime;
-      const end = start + voiceBuffer.duration;
-      const ramp = Math.min(voiceRamp, voiceBuffer.duration / 3);
-      source.buffer = voiceBuffer;
-      source.connect(volume);
-      volume.connect(voiceContext.destination);
-      gain.setValueAtTime(0, start);
-      gain.linearRampToValueAtTime(1, start + ramp);
-      gain.setValueAtTime(1, end - ramp);
-      gain.linearRampToValueAtTime(0, end);
-      activeVoice = { source, gain, start, end, ramp };
-      source.addEventListener("ended", () => {
-        source.disconnect();
-        volume.disconnect();
-        if (activeVoice?.source === source) activeVoice = null;
-      }, { once: true });
-      source.start(start);
-    }
-
-    async function showLine() {
-      dialogue.removeAttribute("data-ready");
-      advance.setAttribute("aria-disabled", "true");
-      advance.setAttribute("aria-label", "Continue dialogue");
-      dialogueText.replaceChildren();
-
-      const line = lines[lineIndex];
-      speaker.textContent = line.speaker ?? "";
-      speaker.hidden = !line.speaker;
-      if (line.revealBedroom) {
-        await bedroomReady;
-        if (bedroom.naturalWidth) {
-          bedroom.classList.add("is-revealed");
-          bedroom.removeAttribute("aria-hidden");
-          await bedroom.getAnimations()[0]?.finished.catch(() => {});
-        }
-      }
-
-      const glyphs = Array.from(line.text, (character) => {
-        const glyph = document.createElement("span");
-        glyph.className = "glyph";
-        glyph.textContent = character;
-        return glyph;
-      });
-      dialogueText.replaceChildren(...glyphs);
-
-      let nextCharacter = 0;
-      let characterTimer;
-
-      function finishLine() {
-        if (finishTyping !== skipLine) return;
-        finishTyping = null;
-        dialogue.setAttribute("data-ready", "");
-        advance.setAttribute("aria-label", "Continue dialogue");
-        announcement.textContent = line.speaker ? line.speaker + ": " + line.text : line.text;
-      }
-
-      function skipLine() {
-        window.clearTimeout(characterTimer);
-        fadeActiveVoice();
-        fadeMediaVoice();
-        finishLine();
-      }
-
-      function revealNext() {
-        const glyph = glyphs[nextCharacter];
-        glyph.classList.add("is-visible");
-        if (glyph.textContent.trim()) playLetterSound();
-
-        nextCharacter += 1;
-        if (nextCharacter < glyphs.length) {
-          characterTimer = window.setTimeout(revealNext, characterDelay);
-          return;
-        }
-
-        Promise.resolve(glyph.getAnimations()[0]?.finished).then(finishLine, finishLine);
-      }
-
-      finishTyping = skipLine;
-      advance.setAttribute("aria-disabled", "false");
-      advance.setAttribute("aria-label", "Finish displaying this line");
-      revealNext();
-    }
-
-    advance.addEventListener("click", (event) => {
-      if (voiceContext?.state === "suspended") voiceContext.resume().catch(() => {});
-      if (finishTyping) {
-        finishTyping();
-        return;
-      }
-      if (advance.getAttribute("aria-disabled") === "true") return;
-
-      lineIndex += 1;
-      if (lineIndex === lines.length) {
-        fadeActiveVoice();
-        fadeMediaVoice();
-        dialogue.removeAttribute("data-ready");
-        dialogueText.replaceChildren();
-        speaker.hidden = true;
-        announcement.textContent = "";
-        advance.remove();
-        choices.hidden = false;
-        if (event.detail === 0) choices.querySelector(".choice").focus({ preventScroll: true });
-        return;
-      }
-
-      showLine();
-    });
-
-    for (const choice of choices.querySelectorAll(".choice")) {
-      choice.addEventListener("pointerenter", (event) => {
-        if (event.pointerType === "touch") return;
-        choiceHover.currentTime = 0;
-        choiceHover.play().catch(() => {});
-      });
-    }
-
-    const insideChoice = document.querySelector("#stay-inside");
-    insideChoice.addEventListener("click", () => insideChoice.setAttribute("aria-pressed", "true"));
-
-    document.querySelector("#go-outside").addEventListener("click", async () => {
-      dialogue.remove();
-      fadeActiveVoice();
-      fadeMediaVoice();
-      const exitFade = scene.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 1000,
-        easing: reducedMotion.matches ? "steps(1, start)" : "ease-in-out",
-        fill: "forwards"
-      });
-      await exitFade.finished.catch(() => {});
-      window.location.assign("./scene18.html");
-    }, { once: true });
-
-    window.addEventListener("pageshow", (event) => {
-      if (event.persisted && !dialogue.isConnected) window.location.reload();
-    });
-
-    const dialogueReveal = dialogue.getAnimations()[0];
-    Promise.all([document.fonts.ready, dialogueReveal?.finished.catch(() => {})]).then(showLine);
+    ]);
   </script>
 </body>
 </html>
