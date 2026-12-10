@@ -68,8 +68,7 @@
     const jax = stage.querySelector("#jax");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const laptopBackground = {
-      src: "./images/bg_laptop_tdac",
-      fallback: "./images/bg_laptop_tdac.png",
+      src: "./images/bg_laptop_tdac.png",
       alt: "A laptop showing The Amazing Digital Circus."
     };
     const bedroomBackground = {
@@ -78,7 +77,12 @@
       alt: "A pink bedroom with a guitar, houseplants, and a city view."
     };
     const routeMusic = "./music/yes this is a route.mp3";
-    const revealMusic = "./music/will my feelings reach you.mp3";
+    const preferredRevealMusic = "./music/will my feelings reach you.mp3";
+    const fallbackRevealMusic = "./music/welcome to earth.mp3";
+    // Check the preferred file ahead of time so the click can still prime the chosen track.
+    const revealMusicProbe = new Audio();
+    revealMusicProbe.preload = "metadata";
+    revealMusicProbe.src = preferredRevealMusic;
     const unknownSpeaker = "???";
     const jaxSpeaker = "JAX";
     const jaxVoice = "./sounds/speak_jax.mp3";
@@ -163,6 +167,9 @@
         speaker: "YOU",
         text: "j-jax?? from the amazing digital circus??",
         before: async () => {
+          const revealMusic = !revealMusicProbe.error && revealMusicProbe.readyState >= HTMLMediaElement.HAVE_METADATA
+            ? preferredRevealMusic
+            : fallbackRevealMusic;
           scene.primeMusic(revealMusic);
           jax.hidden = false;
           await fadeBlackout(false);
