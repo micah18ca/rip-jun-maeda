@@ -34,12 +34,33 @@
       alt: "A sunny view outside the window."
     };
     let scene;
+    let musicFadeFrame;
 
-    async function transitionTo(lines, { label, background, music }) {
+    async function transitionTo(lines, { label, background, music, fadeMusicIn = false }) {
       scene.primeMusic(music);
       await scene.exit();
       stage.setAttribute("aria-label", label);
-      await scene.enter(lines, { background, music });
+      await scene.enter(lines, { background, music: fadeMusicIn ? null : music });
+      if (fadeMusicIn) fadeInMusic(music);
+    }
+
+    function fadeInMusic(music) {
+      const duration = 2000;
+      const targetVolume = 0.5;
+      const start = performance.now();
+      scene.setMusic(music, { volume: 0 });
+
+      function update(now) {
+        const progress = Math.min(1, (now - start) / duration);
+        scene.setMusic(music, { volume: targetVolume * progress });
+        if (progress < 1) musicFadeFrame = window.requestAnimationFrame(update);
+      }
+      musicFadeFrame = window.requestAnimationFrame(update);
+    }
+
+    function exitOutside(destination) {
+      window.cancelAnimationFrame(musicFadeFrame);
+      return scene.exit(destination);
     }
 
     const laptopLines = [
@@ -67,8 +88,8 @@
       { speaker: "YOU", text: "there’s no way i can waste this day inside!" },
       {
         options: [
-          { text: "visit the mall", onSelect: () => scene.exit("./scene19.html") },
-          { text: "visit downtown", onSelect: () => scene.exit("./scene1.html") }
+          { text: "visit the mall", onSelect: () => exitOutside("./scene19.html") },
+          { text: "visit downtown", onSelect: () => exitOutside("./scene1.html") }
         ]
       }
     ];
@@ -107,7 +128,8 @@
             onSelect: () => transitionTo(outsideLines, {
               label: "Outside scene",
               background: outsideBackground,
-              music: "./music/its a beautiful day outside.mp3"
+              music: "./music/its a beautiful day outside.mp3",
+              fadeMusicIn: true
             })
           }
         ]
