@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Love at First Site | Scene 5</title>
+  <title>love at first site</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <script src="./dialogue.js" defer></script>
@@ -135,7 +135,10 @@
     ];
 
     const runAwayLines = [
-      { text: "without a second thought, you rush out of your own apartment" },
+      {
+        text: "without a second thought, you rush out of your own apartment",
+        before: () => fadeBlackout(true)
+      },
       { speaker: "YOU", text: "even if i’m high, characters coming out of laptops doesn’t happen!" },
       { speaker: "YOU", text: "this is too crazy!" },
       { text: "you run out in front of your apartment" },
@@ -192,8 +195,14 @@
       {
         options: [
           { text: "confess your love", onSelect: () => dialogue.start(confessLines) },
-          { text: "talk back", onSelect: () => scene.exit("./scene7.html") },
-          { text: "run away", onSelect: () => dialogue.start(runAwayLines) }
+          { text: "talk back", onSelect: () => window.location.assign("./scene7.html") },
+          {
+            text: "run away",
+            onSelect: () => {
+              dialogue.style.setProperty("--dialogue-intro-delay", "-750ms");
+              return dialogue.start(runAwayLines);
+            }
+          }
         ]
       }
     ];
