@@ -13,125 +13,36 @@
       background: #000;
     }
 
-    .scene {
-      --scene-fade-duration: 2s;
-      position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      min-height: 100vh;
-      min-height: 100dvh;
-      align-content: end;
-      justify-items: center;
-      overflow: hidden;
-      background: #1f1526;
-      animation: fade-in var(--scene-fade-duration) ease-in-out both;
-    }
-
-    .bedroom {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-    }
-
-    .bedroom.is-revealed {
-      opacity: 1;
-      animation: fade-in 1s ease-in-out both;
-    }
-
     .scene-error {
-      margin: 1rem;
+      position: absolute;
+      inset-inline: 1rem;
+      inset-block-end: 1rem;
+      margin: 0;
       color: #fff;
       text-align: center;
-    }
-
-    @keyframes fade-in {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .scene,
-      .bedroom.is-revealed {
-        animation: none;
-      }
     }
   </style>
 </head>
 <body>
-  <main class="scene" aria-label="Bedroom scene">
-    <img class="bedroom" width="1000" height="560" aria-hidden="true"
-         alt="A pink bedroom with a guitar, houseplants, and a city view.">
+  <main class="dialogue-scene" style="opacity: 0" aria-label="Bedroom scene">
     <dialogue-box hidden></dialogue-box>
     <p class="scene-error" role="alert" hidden>The dialogue could not start. Check the browser console for details.</p>
   </main>
 
   <script>
-    const scene = document.querySelector(".scene");
-    const bedroom = document.querySelector(".bedroom");
-    const dialogue = document.querySelector("dialogue-box");
-
-    function loadBedroomImage(path) {
-      return new Promise((resolve) => {
-        const image = bedroom.cloneNode();
-        const finish = (loaded) => {
-          window.clearTimeout(timer);
-          image.onload = null;
-          image.onerror = null;
-          if (!loaded) image.removeAttribute("src");
-          resolve(loaded ? image : null);
-        };
-        const timer = window.setTimeout(() => finish(false), 2000);
-        image.onload = () => finish(image.naturalWidth > 0);
-        image.onerror = () => finish(false);
-        image.src = path;
-      });
-    }
-
-    const bedroomReady = loadBedroomImage("./images/bg_bed2.png")
-      .then((image) => image ?? loadBedroomImage("./images/bg_bed.webp"));
-
-    async function waitForSceneFade(animation) {
-      if (!animation) return;
-      const remaining = Math.max(0, animation.effect.getComputedTiming().endTime - (animation.currentTime ?? 0));
-      let timer;
-      await Promise.race([
-        animation.finished.catch(() => {}),
-        new Promise((resolve) => { timer = window.setTimeout(resolve, remaining + 250); })
-      ]);
-      window.clearTimeout(timer);
-      if (animation.playState === "running" || animation.playState === "paused") animation.finish();
-    }
-
-    async function revealBedroom() {
-      const image = await bedroomReady;
-      if (!image) {
-        console.warn("Neither bedroom image loaded. Continuing with the plain background.");
-        return;
-      }
-      bedroom.replaceWith(image);
-      image.classList.add("is-revealed");
-      image.removeAttribute("aria-hidden");
-      await waitForSceneFade(image.getAnimations()[0]);
-    }
-
-    async function goOutside() {
-      dialogue.close();
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const exitFade = scene.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 1000,
-        easing: reducedMotion ? "steps(1, start)" : "ease-in-out",
-        fill: "forwards"
-      });
-      await waitForSceneFade(exitFade);
-      window.location.assign("./scene18.html");
-    }
-
-    window.addEventListener("pageshow", (event) => {
-      if (event.persisted && dialogue.hidden) window.location.reload();
-    });
+    const stage = document.querySelector(".dialogue-scene");
+    const dialogue = stage.querySelector("dialogue-box");
+    const bedroomBackground = {
+      src: "./images/bg_bed2.png",
+      fallback: "./images/bg_bed.webp",
+      alt: "A pink bedroom with a guitar, houseplants, and a city view."
+    };
+    const sceneSettings = {
+      background: null,
+      color: "#1f1526",
+      music: null
+    };
+    let scene;
 
     const lines = [
       { text: "..." },
@@ -145,28 +56,33 @@
       { speaker: "YOU", text: "…" },
       { speaker: "YOU", text: "i guess i’ll never know…" },
       { text: "you get up and go wash up…" },
-      { text: "this is your bedroom.", before: revealBedroom },
+      { text: "this is your bedroom.", before: () => scene.setBackground(bedroomBackground) },
       { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" },
       {
         options: [
           { text: "let's stay inside!" },
-          { text: "let's...go outside...", onSelect: goOutside }
+          { text: "let's...go outside...", onSelect: () => scene.exit("./scene18.html") }
         ]
       }
     ];
 
     document.addEventListener("DOMContentLoaded", async () => {
       try {
-        if (typeof dialogue.start !== "function") {
-          throw new Error("dialogue.js did not register <dialogue-box>. Check its path and the preceding script errors.");
+        if (typeof window.DialogueScene !== "function" || typeof dialogue.start !== "function") {
+          throw new Error("dialogue.js did not initialize the scene. Check its path and the preceding script errors.");
         }
-        await waitForSceneFade(scene.getAnimations()[0]);
-        await dialogue.start(lines);
+        scene = new DialogueScene(stage, sceneSettings);
+        await scene.enter(lines);
       } catch (error) {
         console.error("Could not start Scene 1 dialogue.", error);
+        stage.style.opacity = "1";
         document.querySelector(".scene-error").hidden = false;
       }
     }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && dialogue.hidden) window.location.reload();
+    });
   </script>
 </body>
 </html>
