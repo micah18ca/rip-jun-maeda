@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Love at First Site | Scene 19</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./font.css">
+  <script src="./dialogue.js" defer></script>
+  <style>body { margin: 0; background: #000; }</style>
+</head>
+<body>
+  <main class="dialogue-scene" style="opacity: 0" aria-label="Mall scene">
+    <dialogue-box hidden></dialogue-box>
+    <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start.</p>
+  </main>
+
+  <script>
+    const stage = document.querySelector(".dialogue-scene");
+    const dialogue = stage.querySelector("dialogue-box");
+    const mallBackground = {
+      src: "./images/bg_mall.png",
+      alt: "The mall."
+    };
+    const mallMusic = "./music/mall.mp3";
+    let scene;
+
+    const lines = [
+      { speaker: "YOU", text: "damn im really at the mall" },
+      { speaker: "YOU", text: "it’s a thursday so there’s really not many people here" },
+      { speaker: "YOU", text: "it’s also somewhat early in the day so there’s no kids, since they’re all at school" },
+      { speaker: "YOU", text: "damn, this really is nice" },
+      { speaker: "YOU", text: "i don’t really know why i came here though." },
+      { speaker: "YOU", text: "…" },
+      { speaker: "YOU", text: "it’s the mall, nobody actually needs a reason to be here." },
+      { speaker: "YOU", text: "…" },
+      { speaker: "YOU", text: "so why am i here?" },
+      {
+        options: [
+          { text: "go to the food court", onSelect: () => scene.exit("./scene20.html") }
+        ]
+      }
+    ];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        scene = new DialogueScene(stage, { background: mallBackground, music: mallMusic });
+        await scene.enter(lines);
+      } catch (error) {
+        console.error("Could not start Scene 19 dialogue.", error);
+        stage.style.opacity = "1";
+        stage.querySelector(".dialogue-scene-error").hidden = false;
+      }
+    }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && dialogue.hidden) window.location.reload();
+    });
+  </script>
+</body>
+</html>
