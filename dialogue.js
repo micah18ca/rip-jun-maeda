@@ -373,6 +373,7 @@
       stage.style.opacity = "0";
     }
 
+    // After awaiting exit() without a destination, enter again with an optional new backdrop.
     async enter(lines, { background = this.#openingBackground, music = this.#openingMusic } = {}) {
       this.#exiting = false;
       await this.setBackground(background, 0);
@@ -412,14 +413,14 @@
       return this.#music.set(path);
     }
 
-    async exit(destination) {
+    async exit(destination, { keepMusic = false } = {}) {
       if (this.#exiting) return;
       this.#exiting = true;
       this.#dialogue.close();
       const opacity = Number(getComputedStyle(this.#stage).opacity);
       await Promise.all([
         fadeElement(this.#stage, opacity, 0, sceneTransitionDuration),
-        this.setMusic(null)
+        keepMusic ? undefined : this.setMusic(null)
       ]);
       if (destination) window.location.assign(destination);
     }
