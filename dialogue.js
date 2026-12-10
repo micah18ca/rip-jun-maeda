@@ -1,8 +1,3 @@
-// Load this as a regular script and add <dialogue-box hidden></dialogue-box> to the scene.
-// Link font.css for the site's font. Call start() with { speaker, text } lines and
-// { options: [{ text, onSelect }] } menus. Use line.before for a scene transition.
-// Set line.sfx to a sound file to play beside the typing and background audio.
-// Set line.voice to use a different typing sound for that line.
 (() => {
   const assetUrl = (path) => new URL(path, scriptUrl).href;
   const scriptUrl = document.currentScript.src;
