@@ -3,70 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>love at first site</title>
+  <title>Love at First Site | Scene 5</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <script src="./dialogue.js" defer></script>
-  <style>
-    body {
-      margin: 0;
-      background: #000;
-    }
-
-    #jax {
-      /* Let the bottom of the sprite tuck just behind the dialogue panel. */
-      --jax-bottom: max(5rem, calc(min(16.94vw, 31.89dvh) - 1.5dvh));
-      position: absolute;
-      inset-block-end: var(--jax-bottom);
-      inset-inline-start: 50%;
-      transform: translateX(-50%) scale(0.94);
-      transform-origin: center bottom;
-      width: auto;
-      height: auto;
-      max-width: 80vw;
-      max-height: min(76dvh, calc(98dvh - var(--jax-bottom)));
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
-
-    .blackout {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: #000;
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    dialogue-box { z-index: 2; }
-
-    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
-      #jax { --jax-bottom: max(6rem, calc(27.73vw - 0.5rem)); }
-    }
-
-    .scene-error {
-      position: absolute;
-      inset-inline: 1rem;
-      inset-block-end: 1rem;
-      color: #fff;
-      text-align: center;
-    }
-  </style>
+  <style>body { margin: 0; background: #000; }</style>
 </head>
 <body>
   <main class="dialogue-scene" style="opacity: 0" aria-label="Laptop scene">
-    <img id="jax" src="./images/chr_jax.png" alt="Jax" hidden>
-    <div class="blackout" aria-hidden="true"></div>
+    <img id="jax" class="dialogue-scene-character" src="./images/chr_jax.png" alt="Jax" hidden>
     <dialogue-box hidden></dialogue-box>
-    <p class="scene-error" role="alert" hidden>The dialogue could not start.</p>
+    <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start.</p>
   </main>
 
   <script>
     const stage = document.querySelector(".dialogue-scene");
     const dialogue = stage.querySelector("dialogue-box");
-    const blackout = stage.querySelector(".blackout");
     const jax = stage.querySelector("#jax");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const laptopBackground = {
       src: "./images/bg_laptop_tdac.png",
       alt: "A laptop showing The Amazing Digital Circus."
@@ -87,21 +40,6 @@
     const jaxSpeaker = "JAX";
     const jaxVoice = "./sounds/speak_jax.mp3";
     let scene;
-
-    async function fadeBlackout(cover) {
-      const opacity = cover ? 1 : 0;
-      blackout.style.opacity = String(opacity);
-      if (reducedMotion.matches) return;
-
-      const fade = blackout.animate([{ opacity: 1 - opacity }, { opacity }], {
-        duration: 2000, easing: "ease-in-out", fill: "both"
-      });
-      try {
-        await fade.finished;
-      } finally {
-        fade.cancel();
-      }
-    }
 
     const lossRedirect = {
       text: "",
@@ -137,7 +75,7 @@
     const runAwayLines = [
       {
         text: "without a second thought, you rush out of your own apartment",
-        before: () => fadeBlackout(true)
+        before: () => scene.fadeBlackout()
       },
       { speaker: "YOU", text: "even if i’m high, characters coming out of laptops doesn’t happen!" },
       { speaker: "YOU", text: "this is too crazy!" },
@@ -161,7 +99,7 @@
         speaker: unknownSpeaker,
         voice: jaxVoice,
         text: "hey, watch out!",
-        before: () => Promise.all([fadeBlackout(true), scene.setMusic(null)])
+        before: () => Promise.all([scene.fadeBlackout(), scene.setMusic(null)])
       },
       { text: "before you hit the ground, you feel a line of short, soft fur across your back" },
       { text: "the impact against your back shifts you back into whatever consciousness you can muster" },
@@ -175,7 +113,7 @@
             : fallbackRevealMusic;
           scene.primeMusic(revealMusic);
           jax.hidden = false;
-          await fadeBlackout(false);
+          await scene.fadeBlackout(false);
           scene.setMusic(revealMusic);
         }
       },
@@ -195,14 +133,8 @@
       {
         options: [
           { text: "confess your love", onSelect: () => dialogue.start(confessLines) },
-          { text: "talk back", onSelect: () => window.location.assign("./scene7.html") },
-          {
-            text: "run away",
-            onSelect: () => {
-              dialogue.style.setProperty("--dialogue-intro-delay", "-750ms");
-              return dialogue.start(runAwayLines);
-            }
-          }
+          { text: "talk back", onSelect: () => scene.goTo("./scene7.html") },
+          { text: "run away", onSelect: () => dialogue.start(runAwayLines, { instant: true }) }
         ]
       }
     ];
@@ -237,7 +169,7 @@
       } catch (error) {
         console.error("Could not start Scene 5 dialogue.", error);
         stage.style.opacity = "1";
-        stage.querySelector(".scene-error").hidden = false;
+        stage.querySelector(".dialogue-scene-error").hidden = false;
       }
     }, { once: true });
 
