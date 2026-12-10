@@ -223,7 +223,7 @@
   const seamlessNavigationDelay = 2000;
   const characterSlideDuration = 2000;
   const characterShakeDuration = 1000;
-  const typingInterval = 50;
+  const typingInterval = 90;
   const backgroundMusicVolume = 0.5;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sceneStyles = document.createElement("style");
