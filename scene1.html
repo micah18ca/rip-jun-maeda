@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Love at First Site | Scene 1</title>
+  <title>love at first site</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <style>
@@ -32,6 +32,12 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      opacity: 0;
+    }
+
+    .bedroom.is-revealed {
+      opacity: 1;
+      animation: fade-in 1s ease-in-out both;
     }
 
     .dialogue {
@@ -51,7 +57,18 @@
       animation: fade-in 750ms ease-in-out var(--scene-fade-duration) both;
     }
 
-    .dialogue-text {
+    .speaker {
+      position: absolute;
+      inset-inline-start: clamp(12px, 1.5vw, 28px);
+      inset-block-end: 100%;
+      margin: 0 0 0.05em;
+      color: #fff;
+      font-size: clamp(1.25rem, 2.75vw, 2.75rem);
+      line-height: 1;
+    }
+
+    .dialogue-text,
+    .choices {
       margin: 0;
       font-size: clamp(1rem, min(2.7vw, 5dvh), 2.6rem);
       line-height: 1.2;
@@ -60,11 +77,38 @@
     }
 
     .glyph {
-      visibility: hidden;
+      opacity: 0;
     }
 
     .glyph.is-visible {
-      visibility: visible;
+      opacity: 1;
+      animation: fade-in 90ms linear both;
+    }
+
+    .choices {
+      display: grid;
+      gap: 0.5em;
+      min-inline-size: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .choices[hidden] {
+      display: none;
+    }
+
+    .choice {
+      position: relative;
+      justify-self: start;
+      max-width: 100%;
+      cursor: pointer;
+    }
+
+    .choice:hover span,
+    .choice input:focus-visible + span,
+    .choice input:checked + span {
+      text-decoration: underline;
+      text-underline-offset: 0.16em;
     }
 
     .end-heart {
@@ -103,7 +147,7 @@
       outline-offset: -4px;
     }
 
-    .announcement {
+    .visually-hidden {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -127,7 +171,9 @@
 
     @media (prefers-reduced-motion: reduce) {
       .scene,
-      .dialogue {
+      .dialogue,
+      .bedroom.is-revealed,
+      .glyph.is-visible {
         animation: none;
       }
     }
@@ -135,40 +181,81 @@
 </head>
 <body>
   <main class="scene" aria-label="Bedroom scene">
-    <img class="bedroom" src="./images/bg_bed2.png" width="1000" height="560">
+    <img class="bedroom" width="1000" height="560" aria-hidden="true"
+         alt="A pink bedroom with a guitar, houseplants, and a city view.">
     <div class="dialogue">
+      <p class="speaker" aria-hidden="true" hidden></p>
       <p class="dialogue-text" aria-hidden="true"></p>
+      <fieldset class="choices" aria-label="How will you spend the day?" hidden>
+        <label class="choice">
+          <input class="visually-hidden" type="radio" name="day-plan" value="inside">
+          <span>let's stay inside!</span>
+        </label>
+        <label class="choice">
+          <input class="visually-hidden" type="radio" name="day-plan" value="outside">
+          <span>let's...go outside...</span>
+        </label>
+      </fieldset>
       <img class="end-heart" src="./images/endheart.png" width="131" height="119" alt="">
     </div>
     <button class="advance" type="button" aria-label="Continue dialogue" aria-disabled="true"></button>
-    <p class="announcement" role="status" aria-atomic="true"></p>
+    <p class="visually-hidden" role="status" aria-atomic="true"></p>
   </main>
   <audio id="voice" src="./sounds/speak_user.mp3" preload="auto"></audio>
+  <audio id="choice-hover" src="./sounds/hover.mp3" preload="auto"></audio>
 
   <script>
     const lines = [
-      "thursday, 11:23am",
-      "you’ve waken up from your slumber.",
-      "…",
-      "…sigh…",
-      "welp another day, another dollar.",
-      "…",
-      "why do people actually say that?"
+      { text: "..." },
+      { text: "your eyes remain closed as your consciousness fades in" },
+      { text: "you’ve waken up" },
+      { speaker: "YOU", text: "sigh…" },
+      { speaker: "YOU", text: "another day that i’ll spend in my lonesome…" },
+      { speaker: "YOU", text: "i wonder if today might be the day i’ll find my one true love…" },
+      { speaker: "YOU", text: "…" },
+      { speaker: "YOU", text: "no way right?" },
+      { speaker: "YOU", text: "…" },
+      { speaker: "YOU", text: "i guess i’ll never know…" },
+      { text: "you get up and go wash up…" },
+      { text: "this is your bedroom.", revealBedroom: true },
+      { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" }
     ];
     const characterDelay = 44;
     const dialogue = document.querySelector(".dialogue");
     const dialogueText = document.querySelector(".dialogue-text");
     const advance = document.querySelector(".advance");
-    const announcement = document.querySelector(".announcement");
+    const announcement = document.querySelector("[role='status']");
+    const speaker = document.querySelector(".speaker");
+    const bedroom = document.querySelector(".bedroom");
+    const choices = document.querySelector(".choices");
     const voice = document.querySelector("#voice");
+    const choiceHover = document.querySelector("#choice-hover");
     let lineIndex = 0;
 
-    function showLine() {
+    bedroom.src = "./images/bg_bed2.png";
+    const bedroomReady = bedroom.decode().catch(() => {
+      bedroom.src = "./images/bg_bed.webp";
+      return bedroom.decode().catch(() => {});
+    });
+
+    async function showLine() {
       dialogue.removeAttribute("data-ready");
       advance.setAttribute("aria-disabled", "true");
+      dialogueText.replaceChildren();
 
       const line = lines[lineIndex];
-      const glyphs = Array.from(line, (character) => {
+      speaker.textContent = line.speaker ?? "";
+      speaker.hidden = !line.speaker;
+      if (line.revealBedroom) {
+        await bedroomReady;
+        if (bedroom.naturalWidth) {
+          bedroom.classList.add("is-revealed");
+          bedroom.removeAttribute("aria-hidden");
+          await bedroom.getAnimations()[0]?.finished.catch(() => {});
+        }
+      }
+
+      const glyphs = Array.from(line.text, (character) => {
         const glyph = document.createElement("span");
         glyph.className = "glyph";
         glyph.textContent = character;
@@ -192,27 +279,42 @@
           return;
         }
 
-        dialogue.setAttribute("data-ready", "");
-        advance.setAttribute("aria-disabled", "false");
-        advance.setAttribute("aria-label", lineIndex === lines.length - 1 ? "Dismiss dialogue" : "Continue dialogue");
-        announcement.textContent = line;
+        const finishLine = () => {
+          dialogue.setAttribute("data-ready", "");
+          advance.setAttribute("aria-disabled", "false");
+          announcement.textContent = line.speaker ? line.speaker + ": " + line.text : line.text;
+        };
+        Promise.resolve(glyph.getAnimations()[0]?.finished).then(finishLine, finishLine);
       }
 
       revealNext();
     }
 
-    advance.addEventListener("click", () => {
+    advance.addEventListener("click", (event) => {
       if (advance.getAttribute("aria-disabled") === "true") return;
 
       lineIndex += 1;
       if (lineIndex === lines.length) {
-        dialogue.remove();
+        dialogue.removeAttribute("data-ready");
+        dialogueText.replaceChildren();
+        speaker.hidden = true;
+        announcement.textContent = "";
         advance.remove();
+        choices.hidden = false;
+        if (event.detail === 0) choices.querySelector("input").focus({ preventScroll: true });
         return;
       }
 
       showLine();
     });
+
+    for (const choice of choices.querySelectorAll(".choice")) {
+      choice.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "touch") return;
+        choiceHover.currentTime = 0;
+        choiceHover.play().catch(() => {});
+      });
+    }
 
     const dialogueReveal = dialogue.getAnimations()[0];
     Promise.all([document.fonts.ready, dialogueReveal?.finished.catch(() => {})]).then(showLine);
