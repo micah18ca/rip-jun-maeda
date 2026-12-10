@@ -7,67 +7,18 @@
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <script src="./dialogue.js" defer></script>
-  <style>
-    body {
-      margin: 0;
-      background: #000;
-    }
-
-    #jax {
-      --jax-bottom: max(5rem, calc(min(16.94vw, 31.89dvh) - 1.5dvh));
-      position: absolute;
-      inset-block-end: var(--jax-bottom);
-      inset-inline-start: 50%;
-      transform: translateX(-50%) scale(0.94);
-      transform-origin: center bottom;
-      width: auto;
-      height: auto;
-      max-width: 80vw;
-      max-height: min(76dvh, calc(98dvh - var(--jax-bottom)));
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
-
-    .blackout {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: #000;
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    dialogue-box {
-      --dialogue-intro-delay: -750ms;
-      z-index: 2;
-    }
-
-    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
-      #jax { --jax-bottom: max(6rem, calc(27.73vw - 0.5rem)); }
-    }
-
-    .scene-error {
-      position: absolute;
-      inset-inline: 1rem;
-      inset-block-end: 1rem;
-      color: #fff;
-      text-align: center;
-    }
-  </style>
+  <style>body { margin: 0; background: #000; }</style>
 </head>
 <body>
   <main class="dialogue-scene" style="opacity: 0" aria-label="Bedroom scene">
-    <img id="jax" src="./images/chr_jax.png" alt="Jax">
-    <div class="blackout" aria-hidden="true"></div>
+    <img class="dialogue-scene-character" src="./images/chr_jax.png" alt="Jax">
     <dialogue-box hidden></dialogue-box>
-    <p class="scene-error" role="alert" hidden>The dialogue could not start.</p>
+    <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start.</p>
   </main>
 
   <script>
     const stage = document.querySelector(".dialogue-scene");
     const dialogue = stage.querySelector("dialogue-box");
-    const blackout = stage.querySelector(".blackout");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const bedroomBackground = {
       src: "./images/bg_bed2.png",
       fallback: "./images/bg_bed.webp",
@@ -75,23 +26,10 @@
     };
     const jaxSpeaker = "JAX";
     const jaxVoice = "./sounds/speak_jax.mp3";
-
-    async function fadeBlackout() {
-      blackout.style.opacity = "1";
-      if (reducedMotion.matches) return;
-
-      const fade = blackout.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 2000, easing: "ease-in-out", fill: "both"
-      });
-      try {
-        await fade.finished;
-      } finally {
-        fade.cancel();
-      }
-    }
+    let scene;
 
     const loseLines = [
-      { text: "you close your eyes as you feel a flurry of fists all over your body", before: fadeBlackout },
+      { text: "you close your eyes as you feel a flurry of fists all over your body", before: () => scene.fadeBlackout() },
       { text: "each recurring impact stinging harder than it had before" },
       { text: "it hurts so bad" },
       { text: "you hear jax let out her voice with every thrust" },
@@ -119,22 +57,20 @@
       { text: "jax steps forward to launch a punch your way!" },
       {
         options: [
-          { text: "go and get her", onSelect: () => window.location.assign("./scene8.html") },
-          { text: "get your ass beat into a pulp", onSelect: () => dialogue.start(loseLines) }
+          { text: "go and get her", onSelect: () => scene.goTo("./scene8.html") },
+          { text: "get your ass beat into a pulp", onSelect: () => dialogue.start(loseLines, { instant: true }) }
         ]
       }
     ];
 
     document.addEventListener("DOMContentLoaded", async () => {
       try {
-        const scene = new DialogueScene(stage);
-        await scene.setBackground(bedroomBackground, 0);
-        stage.style.opacity = "1";
-        await dialogue.start(talkBackLines);
+        scene = new DialogueScene(stage, { background: bedroomBackground });
+        await scene.enter(talkBackLines, { instant: true });
       } catch (error) {
         console.error("Could not start Scene 7 dialogue.", error);
         stage.style.opacity = "1";
-        stage.querySelector(".scene-error").hidden = false;
+        stage.querySelector(".dialogue-scene-error").hidden = false;
       }
     }, { once: true });
 
