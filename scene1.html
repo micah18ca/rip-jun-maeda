@@ -28,7 +28,19 @@
       src: "./images/bg_laptop.png",
       alt: "The laptop."
     };
+    const outsideBackground = {
+      src: "./images/bg_outside.png",
+      fallback: "./images/bg_outside",
+      alt: "A sunny view outside the window."
+    };
     let scene;
+
+    async function transitionTo(lines, { label, background, music }) {
+      scene.primeMusic(music);
+      await scene.exit();
+      stage.setAttribute("aria-label", label);
+      await scene.enter(lines, { background, music });
+    }
 
     const laptopLines = [
       { speaker: "YOU", text: "ahhh, a day like today can really only be best experienced inside" },
@@ -45,6 +57,18 @@
           { text: "get high and rewatch the digital circus", onSelect: () => scene.exit("./scene5.html") },
           { text: "jugg and scam on depop", onSelect: () => scene.exit("./scene11.html") },
           { text: "make jane remover frost children beat", onSelect: () => scene.exit("./scene15.html") }
+        ]
+      }
+    ];
+
+    const outsideLines = [
+      { speaker: "YOU", text: "just look out this window" },
+      { speaker: "YOU", text: "it’s perfectly sunny outside" },
+      { speaker: "YOU", text: "there’s no way i can waste this day inside!" },
+      {
+        options: [
+          { text: "visit the mall", onSelect: () => scene.exit("./scene19.html") },
+          { text: "visit downtown", onSelect: () => scene.exit("./scene1.html") }
         ]
       }
     ];
@@ -72,18 +96,20 @@
         options: [
           {
             text: "let's stay inside!",
-            onSelect: async () => {
-              const music = "./music/welcome to earth.mp3";
-              scene.primeMusic(music);
-              await scene.exit();
-              stage.setAttribute("aria-label", "Laptop scene");
-              await scene.enter(laptopLines, {
-                background: laptopBackground,
-                music
-              });
-            }
+            onSelect: () => transitionTo(laptopLines, {
+              label: "Laptop scene",
+              background: laptopBackground,
+              music: "./music/welcome to earth.mp3"
+            })
           },
-          { text: "let's...go outside...", onSelect: () => scene.goTo("./scene18.html") }
+          {
+            text: "let's...go outside...",
+            onSelect: () => transitionTo(outsideLines, {
+              label: "Outside scene",
+              background: outsideBackground,
+              music: "./music/its a beautiful day outside.mp3"
+            })
+          }
         ]
       }
     ];
