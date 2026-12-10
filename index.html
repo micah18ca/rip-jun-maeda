@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Love at First Site</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <style>
+    html {
+      background-color: #000;
+    }
+
     body {
       margin: 0;
       background-color: #FFB5D5;
@@ -15,6 +20,34 @@
       background-size: var(--stripe-tile-size) var(--stripe-tile-size);
       animation: drift-right 36s linear infinite;
       image-rendering: pixelated;
+    }
+
+    body:has(.entry-screen) {
+      overflow: hidden;
+    }
+
+    .entry-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 24px;
+      border: 0;
+      background: #000;
+      color: #fff;
+      font-family: var(--site-font, monospace);
+      font-size: clamp(1.625rem, 5vw, 2.5rem);
+      cursor: pointer;
+    }
+
+    .entry-screen:focus-visible span {
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
     }
 
     main {
@@ -99,7 +132,8 @@
   </style>
 </head>
 <body>
-  <main>
+  <button class="entry-screen" type="button"><span>click to enter</span></button>
+  <main inert>
     <img class="logo"
          src="images/logo.png"
          width="605" height="246" alt="Love at First Site">
@@ -107,11 +141,67 @@
       <img src="images/play.png" width="404" height="179" alt="">
     </button>
   </main>
+  <audio id="site-audio" src="sounds/enter.mp3" preload="auto"></audio>
   <script>
+    const entryScreen = document.querySelector(".entry-screen");
+    const landing = document.querySelector("main");
+    const audio = document.querySelector("#site-audio");
     const playButton = document.querySelector(".play");
     const playArtwork = playButton.querySelector("img");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let playFeedback;
+
+    function playEntrySound() {
+      return new Promise((resolve) => {
+        function finish() {
+          audio.removeEventListener("ended", finish);
+          audio.removeEventListener("error", finish);
+          resolve();
+        }
+
+        audio.addEventListener("ended", finish);
+        audio.addEventListener("error", finish);
+        audio.play().catch(finish);
+      });
+    }
+
+    entryScreen.addEventListener("click", async (event) => {
+      const entrySound = playEntrySound();
+
+      if (!reducedMotion.matches) {
+        const fade = [{ opacity: 1 }, { opacity: 0 }];
+        const textFadeDuration = 220;
+        entryScreen.querySelector("span").animate(fade, {
+          duration: textFadeDuration,
+          easing: "ease-out",
+          fill: "forwards"
+        });
+        const reveal = entryScreen.animate(fade, {
+          delay: textFadeDuration,
+          duration: 480,
+          easing: "ease-in-out",
+          fill: "forwards"
+        });
+        await reveal.finished.catch(() => {});
+      }
+
+      landing.inert = false;
+      entryScreen.remove();
+      if (event.detail === 0) playButton.focus({ preventScroll: true });
+
+      await entrySound;
+      // Reuse the audio element started by the entry click for the next track.
+      audio.src = "music/title.mp3";
+      try {
+        await audio.play();
+      } catch (error) {
+        if (error.name === "NotAllowedError") {
+          playButton.addEventListener("click", () => {
+            audio.play().catch(() => {});
+          }, { once: true });
+        }
+      }
+    }, { once: true });
 
     playButton.addEventListener("click", () => {
       if (reducedMotion.matches) return;
