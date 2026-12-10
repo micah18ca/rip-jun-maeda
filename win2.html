@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>get ur jax toy</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./font.css">
+  <style>
+    html { background: #000; }
+
+    body {
+      margin: 0;
+      background-color: #ffb5d5;
+      background-image: url("./images/bg.png");
+      --stripe-tile-size: clamp(211.2px, 23vw, 316.8px);
+      background-size: var(--stripe-tile-size) var(--stripe-tile-size);
+      animation: drift-right 54s linear infinite;
+      image-rendering: pixelated;
+    }
+
+    main {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px;
+      padding-block-end: calc(24px + min(6.2dvh, 70px));
+    }
+
+    .win-menu {
+      display: grid;
+      justify-items: center;
+      width: min(100%, clamp(760px, 55.6vw, 1140px), 140dvh);
+      gap: clamp(10px, 2.3dvh, 24px);
+      text-align: center;
+    }
+
+    h1 {
+      width: 100%;
+      margin: 0;
+      animation: hover 4s ease-in-out infinite;
+    }
+
+    h1 img,
+    .play img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .subtitle {
+      max-width: 100%;
+      margin: clamp(-32px, -2vw, -12px) 0 0;
+      color: #47162e;
+      font-size: clamp(1.125rem, 3vw, 2.25rem);
+      line-height: 1.15;
+    }
+
+    .play {
+      display: block;
+      width: min(100%, clamp(168px, 32%, 306px));
+      cursor: pointer;
+      transition: transform 180ms ease-out;
+    }
+
+    .play:focus-visible {
+      outline: 2px solid #9b3263;
+      outline-offset: 4px;
+    }
+
+    @media (hover: hover) {
+      .play:hover { transform: translateY(-4px) scale(1.04); }
+    }
+
+    .play:active {
+      transform: translateY(2px) scale(0.97);
+      filter: brightness(0.94);
+    }
+
+    .scene-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: #000;
+    }
+
+    @keyframes drift-right {
+      from { background-position: 0 0; }
+      to { background-position: var(--stripe-tile-size) 0; }
+    }
+
+    @keyframes hover {
+      0%, 100% { transform: translateY(6px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body,
+      h1 { animation: none; }
+      .play { transition: none; }
+      .play:hover,
+      .play:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="win-menu">
+      <h1><img src="./images/win.png" width="720" height="293" alt="Love Found"></h1>
+      <p class="subtitle">well, he is adorable. i'll give u that</p>
+      <a class="play" href="./scene1.html">
+        <img src="./images/playagain.png" width="587" height="179" alt="Play again">
+      </a>
+    </div>
+  </main>
+  <div class="scene-transition" aria-hidden="true" hidden></div>
+  <audio id="win-sound" src="./sounds/win.mp3" preload="auto"></audio>
+  <audio id="hover-sound" src="./sounds/hover.mp3" preload="auto"></audio>
+  <audio id="choose-sound" src="./sounds/choose.mp3" preload="auto"></audio>
+
+  <script>
+    const fadeDuration = 750;
+    const winScreen = document.querySelector("main");
+    const playAgain = winScreen.querySelector(".play");
+    const playArtwork = playAgain.querySelector("img");
+    const transition = document.querySelector(".scene-transition");
+    const winSound = document.querySelector("#win-sound");
+    const hoverSound = document.querySelector("#hover-sound");
+    const chooseSound = document.querySelector("#choose-sound");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let winSoundRetry;
+
+    function playWinSound() {
+      winSoundRetry?.abort();
+      winSound.currentTime = 0;
+      winSound.play().catch((error) => {
+        if (error.name !== "NotAllowedError" || winScreen.inert) return;
+        winSoundRetry = new AbortController();
+        const retry = () => {
+          winSoundRetry.abort();
+          winSound.play().catch(() => {});
+        };
+        window.addEventListener("click", retry, { signal: winSoundRetry.signal });
+        window.addEventListener("keydown", retry, { signal: winSoundRetry.signal });
+      });
+    }
+
+    playAgain.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "touch" || winScreen.inert) return;
+      hoverSound.currentTime = 0;
+      hoverSound.play().catch(() => {});
+    });
+
+    playAgain.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (winScreen.inert) return;
+      winSoundRetry?.abort();
+      chooseSound.play().catch(() => {});
+      winScreen.inert = true;
+      transition.hidden = false;
+
+      if (!reducedMotion.matches) {
+        playArtwork.animate(
+          [
+            { transform: "scale(1)" },
+            { transform: "scale(0.93)", offset: 0.3 },
+            { transform: "scale(1.07)", offset: 0.65 },
+            { transform: "scale(1)" }
+          ],
+          { duration: 360, easing: "ease-out" }
+        );
+        transition.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: fadeDuration,
+          easing: "ease-in-out",
+          fill: "forwards"
+        });
+      }
+
+      window.setTimeout(() => window.location.assign(playAgain.href), 1000);
+    });
+
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      if (!transition.hidden) window.location.reload();
+      else playWinSound();
+    });
+    playWinSound();
+  </script>
+</body>
+</html>
