@@ -7,10 +7,14 @@
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <script src="./dialogue.js" defer></script>
-  <style>body { margin: 0; background: #000; }</style>
+  <style>
+    body { margin: 0; background: #000; }
+    #usagi { inset-block-end: calc(var(--character-bottom) - clamp(10px, 2dvh, 18px)); }
+  </style>
 </head>
 <body>
   <main class="dialogue-scene" style="opacity: 0" aria-label="Mall scene">
+    <img id="usagi" class="dialogue-scene-character" src="./images/chr_usagi.png" width="400" height="585" alt="Usagi" hidden>
     <dialogue-box hidden></dialogue-box>
     <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start.</p>
   </main>
@@ -18,9 +22,18 @@
   <script>
     const stage = document.querySelector(".dialogue-scene");
     const dialogue = stage.querySelector("dialogue-box");
+    const usagi = stage.querySelector("#usagi");
     const mallBackground = {
       src: "./images/bg_mall.png",
       alt: "The mall."
+    };
+    const foodCourtBackground = {
+      src: "./images/bg_foodcourt.png",
+      alt: "The mall food court."
+    };
+    const tokyoGrillBackground = {
+      src: "./images/bg_tokyogrill.png",
+      alt: "Tokyo Grill at the mall food court."
     };
     const mallMusic = "./music/mall.mp3";
     const revealMusic = "./music/will my feelings reach you.mp3";
@@ -38,7 +51,11 @@
       { speaker: "YOU", text: "…why did they place the only two pretzel places right next to each other?..." },
       { speaker: "YOU", text: "whatever, what else…" },
       { speaker: "YOU", text: "…charlie’s…" },
-      { speaker: "YOU", text: "…and tokyo grill…" },
+      {
+        speaker: "YOU",
+        text: "…and tokyo grill…",
+        before: () => scene.setBackground(tokyoGrillBackground, 0)
+      },
       { speaker: "YOU", text: "and that’s it." },
       { speaker: "YOU", text: "what kind of shitty ass mall did i just stumble upon?" },
       { speaker: "YOU", text: "i’ll just get some tokyo grill" },
@@ -50,14 +67,23 @@
         speaker: "???",
         voice: "./sounds/speak_usagi.mp3",
         text: "two dolla two dolla",
-        before: () => scene.setMusic(null)
+        before: () => Promise.all([scene.fadeBlackout(), scene.setMusic(null)])
       },
       {
         speaker: "WORKER",
         voice: "./sounds/speak_user.mp3",
         text: "no, for the last time. you can’t just try and negotiate a deal with us that’s not how any of this works at all"
       },
-      { speaker: "YOU", text: "its…usagi! from chiikawa!", before: () => scene.setMusic(revealMusic) },
+      {
+        speaker: "YOU",
+        text: "its…usagi! from chiikawa!",
+        before: async () => {
+          scene.primeMusic(revealMusic);
+          usagi.hidden = false;
+          await scene.fadeBlackout(false);
+          scene.setMusic(revealMusic);
+        }
+      },
       { speaker: "YOU", text: "…" },
       { speaker: "YOU", text: "well my face isn’t flushing but i’m a bit peeved" },
       { speaker: "YOU", text: "this fat obese chubby bunny is causing a scene at a food court!" },
@@ -84,7 +110,7 @@
           scene.primeMusic(mallMusic, { restart: true });
           await scene.exit();
           stage.setAttribute("aria-label", "Food court scene");
-          await scene.enter(foodCourtLines);
+          await scene.enter(foodCourtLines, { background: foodCourtBackground });
         }
       }
     ];
