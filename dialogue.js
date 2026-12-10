@@ -215,6 +215,10 @@
   }
 
   const sceneTransitionDuration = 2000;
+  const characterSlideDuration = 2000;
+  const characterShakeDuration = 1000;
+  const typingInterval = 40;
+  const backgroundMusicVolume = 0.5;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sceneStyles = document.createElement("style");
   sceneStyles.textContent = `
@@ -234,6 +238,7 @@
       height: 100%;
       object-fit: cover;
     }
+    .dialogue-scene img[hidden] { display: none; }
   `;
   document.head.append(sceneStyles);
 
@@ -267,20 +272,25 @@
     });
   }
 
-  function fadeOutMusic(audio) {
+  function setTrackVolume(track, volume) {
+    if (track.gain) track.gain.gain.value = volume;
+    else track.audio.volume = volume;
+  }
+
+  function fadeOutMusic(track) {
     return new Promise((resolve) => {
       const start = performance.now();
-      const volume = audio.volume;
+      const volume = track.gain?.gain.value ?? track.audio.volume;
       let frame;
-      const end = window.setTimeout(() => {
+      window.setTimeout(() => {
         window.cancelAnimationFrame(frame);
-        audio.volume = 0;
-        audio.pause();
+        setTrackVolume(track, 0);
+        track.audio.pause();
         resolve();
       }, sceneTransitionDuration);
       const update = () => {
         const progress = Math.min(1, (performance.now() - start) / sceneTransitionDuration);
-        audio.volume = volume * (1 - progress);
+        setTrackVolume(track, volume * (1 - progress));
         if (progress < 1) frame = window.requestAnimationFrame(update);
       };
       frame = window.requestAnimationFrame(update);
@@ -288,35 +298,86 @@
   }
 
   class SceneMusic {
-    #volume;
+    #context;
     #current = null;
     #pending = null;
+    #prepared = null;
     #switching = null;
     #gesture;
 
-    constructor(volume) {
-      this.#volume = volume;
+    #createTrack(src) {
+      const audio = new Audio(src);
+      audio.preload = "auto";
+      audio.loop = true;
+      audio.volume = backgroundMusicVolume;
+      return { audio, source: null, gain: null, primed: false };
+    }
+
+    #dispose(track) {
+      if (!track) return;
+      track.audio.pause();
+      track.source?.disconnect();
+      track.gain?.disconnect();
+    }
+
+    #routeTrack(track, volume) {
+      if (typeof AudioContext !== "function" || location.protocol === "file" ||
+          new URL(track.audio.src).origin !== location.origin) return;
+
+      try {
+        this.#context ??= new AudioContext();
+        const gain = this.#context.createGain();
+        gain.gain.value = volume;
+        const source = this.#context.createMediaElementSource(track.audio);
+        source.connect(gain);
+        gain.connect(this.#context.destination);
+        track.gain = gain;
+        track.source = source;
+        track.audio.volume = 1;
+      } catch {
+        return;
+      }
+      this.#context.resume().catch(() => {});
+    }
+
+    prime(path) {
+      const src = assetUrl(path);
+      if ([this.#prepared, this.#pending, this.#current].some((track) => track?.audio.src === src)) return;
+      this.#dispose(this.#prepared);
+      const track = this.#createTrack(src);
+      this.#prepared = track;
+      track.primed = true;
+
+      // Start on the user's click. Keep the media output silent until the scene is visible.
+      this.#routeTrack(track, 0);
+      if (!track.gain) track.audio.muted = true;
+      track.audio.play().catch(() => {});
     }
 
     set(path) {
       const src = path ? assetUrl(path) : null;
       const requested = this.#switching ? this.#pending : this.#current;
-      if ((requested?.src ?? null) === src) return this.#switching ?? Promise.resolve();
+      if ((requested?.audio.src ?? null) === src) return this.#switching ?? Promise.resolve();
 
-      const next = src ? new Audio(src) : null;
-      if (next) {
-        next.preload = "auto";
-        next.loop = true;
-        next.volume = this.#volume;
+      let next = null;
+      if (src) {
+        if (this.#prepared?.audio.src === src) {
+          next = this.#prepared;
+          this.#prepared = null;
+        } else {
+          next = this.#createTrack(src);
+        }
       }
       this.#gesture?.abort();
 
       if (this.#switching) {
+        this.#dispose(this.#pending);
         this.#pending = next;
         return this.#switching;
       }
 
-      if (!this.#current || this.#current.paused) {
+      if (!this.#current || this.#current.audio.paused) {
+        this.#dispose(this.#current);
         this.#current = next;
         this.#playCurrent();
         return Promise.resolve();
@@ -324,6 +385,7 @@
 
       this.#pending = next;
       this.#switching = fadeOutMusic(this.#current).then(() => {
+        this.#dispose(this.#current);
         this.#current = this.#pending;
         this.#pending = null;
         this.#switching = null;
@@ -335,17 +397,35 @@
     #playCurrent() {
       const track = this.#current;
       if (!track) return;
-      track.play().catch((error) => {
-        if (error.name !== "NotAllowedError" || this.#current !== track || this.#switching) return;
-        const gesture = new AbortController();
-        this.#gesture = gesture;
-        const retry = () => {
-          gesture.abort();
-          this.#playCurrent();
-        };
-        window.addEventListener("click", retry, { signal: gesture.signal });
-        window.addEventListener("keydown", retry, { signal: gesture.signal });
-      });
+      if (!track.gain) this.#routeTrack(track, backgroundMusicVolume);
+      else if (this.#context.state !== "running") this.#context.resume().catch(() => {});
+      if (track.primed) {
+        track.primed = false;
+        track.audio.currentTime = 0;
+        setTrackVolume(track, backgroundMusicVolume);
+        track.audio.muted = false;
+      }
+      track.audio.play().then(
+        () => {
+          if (track.gain && this.#context.state === "suspended") this.#retryOnGesture(track);
+        },
+        (error) => {
+          if (error.name === "NotAllowedError") this.#retryOnGesture(track);
+        }
+      );
+    }
+
+    #retryOnGesture(track) {
+      if (this.#current !== track || this.#switching) return;
+      this.#gesture?.abort();
+      const gesture = new AbortController();
+      this.#gesture = gesture;
+      const retry = () => {
+        gesture.abort();
+        this.#playCurrent();
+      };
+      window.addEventListener("click", retry, { signal: gesture.signal });
+      window.addEventListener("keydown", retry, { signal: gesture.signal });
     }
   }
 
@@ -361,13 +441,13 @@
     #backgroundRequest = 0;
     #exiting = false;
 
-    constructor(stage, { background = null, color = "#1f1526", music = null, musicVolume = 0.5 } = {}) {
+    constructor(stage, { background = null, color = "#1f1526", music = null } = {}) {
       this.#stage = stage;
       this.#dialogue = stage.querySelector("dialogue-box");
       if (!this.#dialogue) throw new Error("A dialogue scene needs a <dialogue-box>.");
       this.#openingBackground = background;
       this.#openingMusic = music;
-      this.#music = new SceneMusic(musicVolume);
+      this.#music = new SceneMusic();
       stage.classList.add("dialogue-scene");
       stage.style.backgroundColor = color;
       stage.style.opacity = "0";
@@ -378,9 +458,10 @@
       this.#exiting = false;
       await this.setBackground(background, 0);
       if (this.#exiting) return;
-      this.setMusic(music);
       await fadeElement(this.#stage, 0, 1, sceneTransitionDuration);
-      if (!this.#exiting) await this.#dialogue.start(lines);
+      if (this.#exiting) return;
+      this.setMusic(music);
+      await this.#dialogue.start(lines);
     }
 
     async setBackground(background, duration = 1000) {
@@ -411,6 +492,55 @@
 
     setMusic(path) {
       return this.#music.set(path);
+    }
+
+    // Call during a click before awaiting a transition. Enter with the same music path.
+    primeMusic(path) {
+      this.#music.prime(path);
+    }
+
+    // Await in a line's before callback to hold dialogue until the two-second slide finishes.
+    async slideCharacter(character, { action = "in", side = "left" } = {}) {
+      if (!["in", "out"].includes(action) || !["left", "right"].includes(side)) {
+        throw new RangeError('Expected action "in" or "out" and side "left" or "right".');
+      }
+      const leaving = action === "out";
+      if (leaving && character.hidden) return;
+      if (reducedMotion.matches) {
+        character.hidden = leaving;
+        return;
+      }
+
+      character.hidden = false;
+      const stage = this.#stage.getBoundingClientRect();
+      const bounds = character.getBoundingClientRect();
+      const distance = side === "left"
+        ? Math.min(0, stage.left - bounds.right) - 1
+        : Math.max(0, stage.right - bounds.left) + 1;
+      const offscreen = { transform: `translateX(${distance}px)`, composite: "add" };
+      const resting = { transform: "translateX(0)", composite: "add" };
+      const frames = leaving ? [resting, offscreen] : [offscreen, resting];
+      const animation = character.animate(frames, {
+        duration: characterSlideDuration, easing: "ease-in-out", fill: "both"
+      });
+      await waitForFade(animation);
+      character.hidden = leaving;
+      animation.cancel();
+    }
+
+    async shakeCharacter(character, intensity = 0.5) {
+      if (reducedMotion.matches || character.hidden) return;
+      const strength = Math.max(0, Math.min(1, intensity));
+      if (!strength) return;
+      const frames = Array.from({ length: 13 }, (_, index) => {
+        const offset = index / 12;
+        const direction = index % 2 ? 1 : -1;
+        const distance = index === 0 ? 0 : direction * 16 * strength * (1 - offset);
+        return { offset, transform: `translateX(${distance}px)`, composite: "add" };
+      });
+      const animation = character.animate(frames, { duration: characterShakeDuration });
+      await waitForFade(animation);
+      animation.cancel();
     }
 
     async exit(destination, { keepMusic = false } = {}) {
@@ -742,7 +872,7 @@
       if (glyph.textContent.trim()) this.#voice.play();
 
       if (this.#nextCharacter < glyphs.length) {
-        this.#timer = window.setTimeout(() => this.#typeNext(), 44);
+        this.#timer = window.setTimeout(() => this.#typeNext(), typingInterval);
       } else {
         const finish = () => {
           if (this.#glyphs === glyphs && !this.#concealed && this.#state === "typing") this.#finishLine();
