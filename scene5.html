@@ -81,6 +81,7 @@
     const revealMusic = "./music/welcome to earth.mp3";
     const unknownSpeaker = "???";
     const jaxSpeaker = "JAX";
+    const jaxVoice = "./sounds/speak_jax.mp3";
     let scene;
 
     async function fadeBlackout(cover) {
@@ -101,7 +102,7 @@
     const returnLines = [
       { text: "as you're making your way back to the room" },
       { text: "you see a long purple arm crawling out of your laptop screen" },
-      { text: "naturally, you freeze in place and watch let this happen" },
+      { text: "naturally, you freeze in place and just let this happen" },
       { text: ". . ." },
       { text: "the long purple arm latches onto your bed frame and pulls itself out of the screen" },
       { speaker: "YOU", text: "holy bill cipher" },
@@ -110,6 +111,7 @@
       { text: "your eyes close as you drift into a fall" },
       {
         speaker: unknownSpeaker,
+        voice: jaxVoice,
         text: "hey, watch out!",
         before: () => Promise.all([fadeBlackout(true), scene.setMusic(null)])
       },
@@ -134,7 +136,11 @@
       { text: "oof" },
       { text: "your back fully hits the ground" },
       { text: "despite your condition, you make your way back up on your legs" },
-      { speaker: jaxSpeaker, text: "what are you high? what kind of moron can’t use their legs to stand upright?" },
+      {
+        speaker: jaxSpeaker,
+        voice: jaxVoice,
+        text: "what are you high? what kind of moron can’t use their legs to stand upright?"
+      },
       {
         options: [
           { text: "confess your love" },
@@ -146,7 +152,7 @@
 
     const openingLines = [
       { text: "you've been laying in filth about 3 hours" },
-      { text: "you scratch your belly as you scarf the last of what’s left in your your family sized chester’s hot fries bag" },
+      { text: "you scratch your belly as you scarf the last of what’s left in your your family sized chester’s hot fries bag*" },
       { text: "you're as fried as ever, on episode 7 of the amazing digital circus" },
       { text: "at this rate, you might think the dangers of the circus threaten you in reality" },
       { text: "a scene with gangle and zooble appears" },
