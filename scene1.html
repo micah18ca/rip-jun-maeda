@@ -3,30 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Love at First Site | Scene 1</title>
+  <title>love at first site</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <script src="./dialogue.js" defer></script>
-  <style>
-    body {
-      margin: 0;
-      background: #000;
-    }
-
-    .scene-error {
-      position: absolute;
-      inset-inline: 1rem;
-      inset-block-end: 1rem;
-      margin: 0;
-      color: #fff;
-      text-align: center;
-    }
-  </style>
+  <style>body { margin: 0; background: #000; }</style>
 </head>
 <body>
   <main class="dialogue-scene" style="opacity: 0" aria-label="Bedroom scene">
     <dialogue-box hidden></dialogue-box>
-    <p class="scene-error" role="alert" hidden>The dialogue could not start. Check the browser console for details.</p>
+    <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start. Check the browser console for details.</p>
   </main>
 
   <script>
@@ -40,11 +26,6 @@
     const laptopBackground = {
       src: "./images/bg_laptop.png",
       alt: "The laptop."
-    };
-    const sceneSettings = {
-      background: null,
-      color: "#1f1526",
-      music: null
     };
     let scene;
 
@@ -60,9 +41,9 @@
       { speaker: "YOU", text: "so, what shall i get up to today?" },
       {
         options: [
-          { text: "get high and rewatch the digital circus", onSelect: () => scene.exit("./scene5.html") },
-          { text: "jugg and scam on depop", onSelect: () => scene.exit("./scene11.html") },
-          { text: "make jane remover frost children beat", onSelect: () => scene.exit("./scene15.html") }
+          { text: "get high and rewatch the digital circus", onSelect: () => scene.goTo("./scene5.html") },
+          { text: "jugg and scam on depop", onSelect: () => scene.goTo("./scene11.html") },
+          { text: "make jane remover frost children beat", onSelect: () => scene.goTo("./scene15.html") }
         ]
       }
     ];
@@ -82,7 +63,7 @@
       {
         text: "you open your eyes to see your bedroom, exactly where you left it",
         before: () => {
-          scene.setMusic("./music/good morning.mp3");
+          scene.setMusic("./music/good morning.mp3", { volume: 0.25 });
           return scene.setBackground(bedroomBackground);
         }
       },
@@ -102,7 +83,7 @@
               });
             }
           },
-          { text: "let's...go outside...", onSelect: () => scene.exit("./scene18.html") }
+          { text: "let's...go outside...", onSelect: () => scene.goTo("./scene18.html") }
         ]
       }
     ];
@@ -112,12 +93,12 @@
         if (typeof window.DialogueScene !== "function" || typeof dialogue.start !== "function") {
           throw new Error("dialogue.js did not initialize the scene. Check its path and the preceding script errors.");
         }
-        scene = new DialogueScene(stage, sceneSettings);
+        scene = new DialogueScene(stage);
         await scene.enter(lines);
       } catch (error) {
         console.error("Could not start Scene 1 dialogue.", error);
         stage.style.opacity = "1";
-        document.querySelector(".scene-error").hidden = false;
+        stage.querySelector(".dialogue-scene-error").hidden = false;
       }
     }, { once: true });
 
