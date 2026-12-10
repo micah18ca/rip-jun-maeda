@@ -37,12 +37,35 @@
       fallback: "./images/bg_bed.webp",
       alt: "A pink bedroom with a guitar, houseplants, and a city view."
     };
+    const laptopBackground = {
+      src: "./images/bg_laptop.png",
+      alt: "The laptop."
+    };
     const sceneSettings = {
       background: null,
       color: "#1f1526",
       music: null
     };
     let scene;
+
+    const laptopLines = [
+      { speaker: "YOU", text: "ahhh, a day like today can really only be best experienced inside" },
+      { text: "you open your laptop and let it boot up..." },
+      { speaker: "YOU", text: "the internet is seriously the best" },
+      { speaker: "YOU", text: "i could do anything, go anywhere with it" },
+      { speaker: "YOU", text: "if i start posting online, i could make a career as an influencer" },
+      { speaker: "YOU", text: "or i could buy a guitar on amazon and learn how to play just from youtube tutorials" },
+      { speaker: "YOU", text: "or i could spend two hundred dollars a month on claude ultra and solve the riemann hypothesis" },
+      { speaker: "YOU", text: "truly anything is possible!" },
+      { speaker: "YOU", text: "so, what shall i get up to today?" },
+      {
+        options: [
+          { text: "get high and rewatch the digital circus", onSelect: () => scene.exit("./scene5.html") },
+          { text: "jugg and scam on depop", onSelect: () => scene.exit("./scene11.html") },
+          { text: "make jane remover frost children beat", onSelect: () => scene.exit("./scene15.html") }
+        ]
+      }
+    ];
 
     const lines = [
       { text: "..." },
@@ -60,7 +83,14 @@
       { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" },
       {
         options: [
-          { text: "let's stay inside!" },
+          {
+            text: "let's stay inside!",
+            onSelect: async () => {
+              await scene.exit();
+              stage.setAttribute("aria-label", "Laptop scene");
+              await scene.enter(laptopLines, { background: laptopBackground });
+            }
+          },
           { text: "let's...go outside...", onSelect: () => scene.exit("./scene18.html") }
         ]
       }
