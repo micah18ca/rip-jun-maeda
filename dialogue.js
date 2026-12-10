@@ -192,6 +192,27 @@
     audio.play().catch(() => {});
   }
 
+  async function settleWithin(promise, milliseconds) {
+    let timer;
+    try {
+      const deadline = new Promise((resolve) => { timer = window.setTimeout(resolve, milliseconds); });
+      await Promise.race([promise, deadline]);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  async function waitForOpeningFade(animation) {
+    if (!animation) return;
+
+    const endTime = animation.effect?.getComputedTiming().endTime;
+    const finite = Number.isFinite(endTime);
+    await settleWithin(animation.finished.catch(() => {}), finite ? endTime + 250 : 3000);
+    if (finite && (animation.playState === "running" || animation.playState === "paused")) {
+      animation.finish();
+    }
+  }
+
   class TypingVoice {
     #media;
     #context;
@@ -361,7 +382,10 @@
       this.hidden = false;
       this.#updateControls();
       const openingFade = this.#panel.getAnimations()[0];
-      await Promise.all([document.fonts.ready, openingFade?.finished.catch(() => {})]);
+      await Promise.all([
+        settleWithin(document.fonts.ready, 2000),
+        waitForOpeningFade(openingFade)
+      ]);
       if (this.#run === run) await this.#next();
     }
 
@@ -468,7 +492,11 @@
 
       if (line.before) {
         const run = this.#run;
-        await line.before();
+        try {
+          await line.before();
+        } catch (error) {
+          console.warn("Dialogue transition failed. Continuing with the next line.", error);
+        }
         if (this.#run !== run) return;
       }
 
