@@ -373,10 +373,11 @@
       stage.style.opacity = "0";
     }
 
-    async enter(lines) {
-      await this.setBackground(this.#openingBackground, 0);
+    async enter(lines, { background = this.#openingBackground, music = this.#openingMusic } = {}) {
+      this.#exiting = false;
+      await this.setBackground(background, 0);
       if (this.#exiting) return;
-      this.setMusic(this.#openingMusic);
+      this.setMusic(music);
       await fadeElement(this.#stage, 0, 1, sceneTransitionDuration);
       if (!this.#exiting) await this.#dialogue.start(lines);
     }
