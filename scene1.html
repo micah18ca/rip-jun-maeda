@@ -79,7 +79,13 @@
       { speaker: "YOU", text: "…" },
       { speaker: "YOU", text: "i guess i’ll never know…" },
       { text: "you get up and go wash up…" },
-      { text: "this is your bedroom.", before: () => scene.setBackground(bedroomBackground) },
+      {
+        text: "you open your eyes to see your bedroom, exactly where you left it",
+        before: () => {
+          scene.setMusic("./music/good morning.mp3");
+          return scene.setBackground(bedroomBackground);
+        }
+      },
       { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" },
       {
         options: [
@@ -87,9 +93,8 @@
             text: "let's stay inside!",
             onSelect: async () => {
               const music = "./music/welcome to earth.mp3";
-              // Request playback while the choice click can still authorize audio.
-              scene.setMusic(music);
-              await scene.exit(undefined, { keepMusic: true });
+              scene.primeMusic(music);
+              await scene.exit();
               stage.setAttribute("aria-label", "Laptop scene");
               await scene.enter(laptopLines, {
                 background: laptopBackground,
