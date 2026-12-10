@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>love at first site</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./font.css">
+  <style>
+    html {
+      background-color: #000;
+    }
+
+    body {
+      margin: 0;
+      background-color: #FFB5D5;
+      /* The tile uses #FF9BC6 and #FFB5D5. The tile repeats at the scale shown in the reference. */
+      background-image: url("images/bg.png");
+      --stripe-tile-size: 211.2px;
+      background-size: var(--stripe-tile-size) var(--stripe-tile-size);
+      animation: drift-right 36s linear infinite;
+      image-rendering: pixelated;
+    }
+
+    body:has(.entry-screen) {
+      overflow: hidden;
+    }
+
+    .entry-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 24px;
+      border: 0;
+      background: #000;
+      color: #fff;
+      font-family: var(--site-font, monospace);
+      font-size: clamp(1.625rem, 5vw, 2.5rem);
+      cursor: pointer;
+    }
+
+    .entry-screen:focus-visible span {
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+    }
+
+    main {
+      position: relative;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-rows: 1fr auto 1fr;
+      justify-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px;
+    }
+
+    .logo {
+      display: block;
+      width: 100%;
+      grid-row: 2;
+      align-self: center;
+      max-width: 664px;
+      height: auto;
+      animation: hover 4s ease-in-out infinite;
+    }
+
+    .play {
+      grid-row: 3;
+      align-self: start;
+      width: clamp(142px, 30vw, 178px);
+      margin-block-start: clamp(28px, 7.35vh, 51px);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      transition: transform 180ms ease-out;
+    }
+
+    .play img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .play:focus-visible {
+      outline: 2px solid #9B3263;
+      outline-offset: 4px;
+    }
+
+    @media (hover: hover) {
+      .play:hover {
+        transform: translateY(-4px) scale(1.04);
+      }
+    }
+
+    .play:active {
+      transform: translateY(2px) scale(0.97);
+      filter: brightness(0.94);
+    }
+
+    .site-credit {
+      position: absolute;
+      inset-inline-start: max(14px, env(safe-area-inset-left));
+      inset-block-end: max(10px, env(safe-area-inset-bottom));
+      margin: 0;
+      color: #692040;
+      font-size: 0.875rem;
+      line-height: 1;
+    }
+
+    @keyframes drift-right {
+      from { background-position: 0 0; }
+      to { background-position: var(--stripe-tile-size) 0; }
+    }
+
+    @keyframes hover {
+      0%, 100% { transform: translateY(6px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body,
+      .logo {
+        animation: none;
+      }
+
+      .play {
+        transition: none;
+      }
+
+      .play:hover,
+      .play:active {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <button class="entry-screen" type="button"><span>click to enter</span></button>
+  <main inert>
+    <img class="logo"
+         src="images/logo.png"
+         width="605" height="246" alt="Love at First Site">
+    <button class="play" type="button" aria-label="Play">
+      <img src="images/play.png" width="404" height="179" alt="">
+    </button>
+    <p class="site-credit">dma final by micah y</p>
+  </main>
+  <audio id="entry-sound" src="sounds/enter.mp3" preload="auto"></audio>
+  <audio id="title-music" src="music/title.mp3" preload="auto" loop></audio>
+  <audio id="hover-sound" src="sounds/hover.mp3" preload="auto"></audio>
+  <script>
+    const entryScreen = document.querySelector(".entry-screen");
+    const landing = document.querySelector("main");
+    const entrySound = document.querySelector("#entry-sound");
+    const titleMusic = document.querySelector("#title-music");
+    const hoverSound = document.querySelector("#hover-sound");
+    const playButton = document.querySelector(".play");
+    const playArtwork = playButton.querySelector("img");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let playFeedback;
+
+    titleMusic.volume = 0.5;
+
+    entryScreen.addEventListener("click", async (event) => {
+      entrySound.play().catch(() => {});
+      entryScreen.querySelector("span").hidden = true;
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+
+      titleMusic.play().catch(() => {});
+      if (!reducedMotion.matches) {
+        const reveal = entryScreen.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 750,
+          easing: "ease-in-out",
+          fill: "forwards"
+        });
+        await reveal.finished.catch(() => {});
+      }
+
+      landing.inert = false;
+      entryScreen.remove();
+      if (event.detail === 0) playButton.focus({ preventScroll: true });
+    }, { once: true });
+
+    playButton.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "touch") return;
+
+      hoverSound.currentTime = 0;
+      hoverSound.play().catch(() => {});
+    });
+
+    playButton.addEventListener("click", () => {
+      if (reducedMotion.matches) return;
+
+      playFeedback?.cancel();
+      playFeedback = playArtwork.animate(
+        [
+          { transform: "scale(1)" },
+          { transform: "scale(0.93)", offset: 0.3 },
+          { transform: "scale(1.07)", offset: 0.65 },
+          { transform: "scale(1)" }
+        ],
+        { duration: 360, easing: "ease-out" }
+      );
+    });
+  </script>
+</body>
+</html>
