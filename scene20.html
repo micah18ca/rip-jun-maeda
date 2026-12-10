@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Love at First Site | Scene 20</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./font.css">
+  <script src="./dialogue.js" defer></script>
+  <style>body { margin: 0; background: #000; }</style>
+</head>
+<body>
+  <main class="dialogue-scene" style="opacity: 0" aria-label="Mall scene">
+    <dialogue-box hidden></dialogue-box>
+    <p class="dialogue-scene-error" role="alert" hidden>The dialogue could not start.</p>
+  </main>
+
+  <script>
+    const stage = document.querySelector(".dialogue-scene");
+    const dialogue = stage.querySelector("dialogue-box");
+    const mallBackground = {
+      src: "./images/bg_mall.png",
+      alt: "The mall."
+    };
+    const mallMusic = "./music/mall.mp3";
+    const revealMusic = "./music/will my feelings reach you.mp3";
+    let scene;
+
+    const foodCourtLines = [
+      { text: "you stumble around the mall until you find the food court" },
+      { text: "even on an off-day, it’s still pretty packed" },
+      { text: "many couples and families sat down eating just whatever the mall offers" },
+      { text: "you walk around the wall of the food court to see what you could eat" },
+      { speaker: "YOU", text: "let’s see" },
+      { speaker: "YOU", text: "…mod pizza…" },
+      { speaker: "YOU", text: "…auntie anne’s…" },
+      { speaker: "YOU", text: "…wetzel’s pretzels…" },
+      { speaker: "YOU", text: "…why did they place the only two pretzel places right next to each other?..." },
+      { speaker: "YOU", text: "whatever, what else…" },
+      { speaker: "YOU", text: "…charlie’s…" },
+      { speaker: "YOU", text: "…and tokyo grill…" },
+      { speaker: "YOU", text: "and that’s it." },
+      { speaker: "YOU", text: "what kind of shitty ass mall did i just stumble upon?" },
+      { speaker: "YOU", text: "i’ll just get some tokyo grill" },
+      { speaker: "YOU", text: "it’s not panda, well actually it should be better" },
+      { speaker: "YOU", text: "it’s like…more authentic" },
+      { speaker: "YOU", text: "whatever—whatever…" },
+      { text: "as you try to enter the line at tokyo grill you notice there’s a commotion at the register" },
+      {
+        speaker: "???",
+        voice: "./sounds/speak_usagi.mp3",
+        text: "two dolla two dolla",
+        before: () => scene.setMusic(null)
+      },
+      {
+        speaker: "WORKER",
+        voice: "./sounds/speak_user.mp3",
+        text: "no, for the last time. you can’t just try and negotiate a deal with us that’s not how any of this works at all"
+      },
+      { speaker: "YOU", text: "its…usagi! from chiikawa!", before: () => scene.setMusic(revealMusic) },
+      { speaker: "YOU", text: "…" },
+      { speaker: "YOU", text: "well my face isn’t flushing but i’m a bit peeved" },
+      { speaker: "YOU", text: "this fat obese chubby bunny is causing a scene at a food court!" },
+      { speaker: "YOU", text: "how shameless!" },
+      { speaker: "YOU", text: "...what should i do?" },
+      {
+        options: [
+          { text: "tell usagi off" },
+          { text: "buy his meal" },
+          { text: "pet him" }
+        ]
+      }
+    ];
+
+    const openingLines = [
+      { speaker: "YOU", text: "y’know what, i haven’t even eaten today" },
+      { speaker: "YOU", text: "maybe there’s a taco bell at the food court" },
+      { speaker: "YOU", text: "or a panda express" },
+      { speaker: "YOU", text: "it doesn’t matter too much what it is" },
+      { speaker: "YOU", text: "i just know i’m definitely hungry" },
+      {
+        text: "",
+        before: async () => {
+          scene.primeMusic(mallMusic, { restart: true });
+          await scene.exit();
+          stage.setAttribute("aria-label", "Food court scene");
+          await scene.enter(foodCourtLines);
+        }
+      }
+    ];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        scene = new DialogueScene(stage, { background: mallBackground, music: mallMusic });
+        await scene.enter(openingLines, { instant: true });
+      } catch (error) {
+        console.error("Could not start Scene 20 dialogue.", error);
+        stage.style.opacity = "1";
+        stage.querySelector(".dialogue-scene-error").hidden = false;
+      }
+    }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && dialogue.hidden) window.location.reload();
+    });
+  </script>
+</body>
+</html>
