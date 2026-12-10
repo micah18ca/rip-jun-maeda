@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Love at First Site | Scene 5</title>
+  <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./font.css">
+  <script src="./dialogue.js" defer></script>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+    }
+
+    #jax {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      transform: translate(-50%, -50%);
+      width: auto;
+      height: auto;
+      max-width: 85vw;
+      max-height: 88dvh;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    .blackout {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    dialogue-box { z-index: 2; }
+
+    .scene-error {
+      position: absolute;
+      inset-inline: 1rem;
+      inset-block-end: 1rem;
+      color: #fff;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="dialogue-scene" style="opacity: 0" aria-label="Laptop scene">
+    <img id="jax" src="./images/chr_jax.png" alt="Jax" hidden>
+    <div class="blackout" aria-hidden="true"></div>
+    <dialogue-box hidden></dialogue-box>
+    <p class="scene-error" role="alert" hidden>The dialogue could not start.</p>
+  </main>
+
+  <script>
+    const stage = document.querySelector(".dialogue-scene");
+    const dialogue = stage.querySelector("dialogue-box");
+    const blackout = stage.querySelector(".blackout");
+    const jax = stage.querySelector("#jax");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const laptopBackground = {
+      src: "./images/bg_laptop_tdac",
+      fallback: "./images/bg_laptop_tdac.png",
+      alt: "A laptop showing The Amazing Digital Circus."
+    };
+    const routeMusic = "./music/yes this is a route.mp3";
+    const revealMusic = "./music/welcome to earth.mp3";
+    const unknownSpeaker = "???";
+    const jaxSpeaker = "JAX";
+    let scene;
+
+    async function fadeBlackout(cover) {
+      const opacity = cover ? 1 : 0;
+      blackout.style.opacity = String(opacity);
+      if (reducedMotion.matches) return;
+
+      const fade = blackout.animate([{ opacity: 1 - opacity }, { opacity }], {
+        duration: 2000, easing: "ease-in-out", fill: "both"
+      });
+      try {
+        await fade.finished;
+      } finally {
+        fade.cancel();
+      }
+    }
+
+    const returnLines = [
+      { text: "as you're making your way back to the room" },
+      { text: "you see a long purple arm crawling out of your laptop screen" },
+      { text: "naturally, you freeze in place and watch let this happen" },
+      { text: ". . ." },
+      { text: "the long purple arm latches onto your bed frame and pulls itself out of the screen" },
+      { speaker: "YOU", text: "holy bill cipher" },
+      { speaker: "YOU", text: "maybe i took sativa instead of indica" },
+      { text: "your consciousness fades for a second, causing you to lose strength in your legs" },
+      { text: "your eyes close as you drift into a fall" },
+      {
+        speaker: unknownSpeaker,
+        text: "hey, watch out!",
+        before: () => {
+          scene.cutMusic();
+          return fadeBlackout(true);
+        }
+      },
+      { text: "before you hit the ground, you feel a line of short, soft fur across your back" },
+      { text: "the impact against your back shifts you back into whatever consciousness you can muster" },
+      { text: "you open your eyes" },
+      {
+        speaker: "YOU",
+        text: "j-jax?? from the amazing digital circus??",
+        before: async () => {
+          scene.primeMusic(revealMusic);
+          jax.hidden = false;
+          await fadeBlackout(false);
+          scene.setMusic(revealMusic);
+        }
+      },
+      { text: "your eyes weren’t mistaken. she really came out of your laptop" },
+      { text: "jax gets a good stare in before she realizes what she’d done" },
+      { text: "she caught you" },
+      { text: "a flush of red flows into her confused face" },
+      { text: "the arm which prevented your fall is taken a back, and your fall resumes" },
+      { text: "oof" },
+      { text: "your back fully hits the ground" },
+      { text: "despite your condition, you make your way back up on your legs" },
+      { speaker: jaxSpeaker, text: "what are you high? what kind of moron can’t use their legs to stand upright?" },
+      {
+        options: [
+          { text: "confess your love" },
+          { text: "talk back", onSelect: () => scene.exit("./scene7.html") },
+          { text: "run away", onSelect: () => scene.exit("./scene10.html") }
+        ]
+      }
+    ];
+
+    const openingLines = [
+      { text: "you've been laying in filth about 3 hours" },
+      { text: "you scratch your belly as you scarf the last of what’s left in your your family sized chester’s hot fries bag*" },
+      { text: "you're as fried as ever, on episode 7 of the amazing digital circus" },
+      { text: "at this rate, you might think the dangers of the circus threaten you in reality" },
+      { text: "a scene with gangle and zooble appears" },
+      { speaker: "YOU", text: "wow, gangle really has been an underrated character" },
+      { speaker: "YOU", text: "i wish there was merch of her" },
+      { text: "as you fail to properly make out the details on screen, zooble turns into a box of orange juice" },
+      { speaker: "YOU", text: ". . ." },
+      { speaker: "YOU", text: "damn, i'm thirsty as fuck" },
+      { text: "as you finish up your thought, you stumble getting up from your bed" },
+      { text: "you leave the episode running as you make a quick trip to the kitchen" },
+      {
+        text: "",
+        before: async () => {
+          scene.primeMusic(routeMusic, { restart: true });
+          await scene.exit();
+          await scene.enter(returnLines);
+        }
+      }
+    ];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        scene = new DialogueScene(stage, { background: laptopBackground, music: routeMusic });
+        await scene.enter(openingLines);
+      } catch (error) {
+        console.error("Could not start Scene 5 dialogue.", error);
+        stage.style.opacity = "1";
+        stage.querySelector(".scene-error").hidden = false;
+      }
+    }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && dialogue.hidden) window.location.reload();
+    });
+  </script>
+</body>
+</html>
