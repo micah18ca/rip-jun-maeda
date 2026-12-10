@@ -40,6 +40,10 @@
       animation: fade-in 750ms ease-in-out var(--dialogue-intro-delay, 0ms) both;
     }
 
+    :host([data-instant]) .dialogue {
+      animation: none;
+    }
+
     .speaker {
       position: absolute;
       inset-inline-start: clamp(12px, 1.5vw, 28px);
@@ -211,6 +215,7 @@
   }
 
   const sceneTransitionDuration = 2000;
+  const seamlessNavigationDelay = 1000;
   const characterSlideDuration = 2000;
   const characterShakeDuration = 1000;
   const typingInterval = 40;
@@ -234,7 +239,45 @@
       height: 100%;
       object-fit: cover;
     }
+
+    .dialogue-scene-character {
+      --character-bottom: max(5rem, calc(min(16.94vw, 31.89dvh) - 1.5dvh));
+      position: absolute;
+      inset-block-end: var(--character-bottom);
+      inset-inline-start: 50%;
+      transform: translateX(-50%) scale(0.94);
+      transform-origin: center bottom;
+      width: auto;
+      height: auto;
+      max-width: 80vw;
+      max-height: min(76dvh, calc(98dvh - var(--character-bottom)));
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
     .dialogue-scene img[hidden] { display: none; }
+    .dialogue-scene > dialogue-box { z-index: 2; }
+
+    .dialogue-scene-blackout {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .dialogue-scene-error {
+      position: absolute;
+      inset-inline: 1rem;
+      inset-block-end: 1rem;
+      color: #fff;
+      text-align: center;
+    }
+
+    @media (max-width: 680px), (max-aspect-ratio: 1/1) {
+      .dialogue-scene-character { --character-bottom: max(6rem, calc(27.73vw - 0.5rem)); }
+    }
   `;
   document.head.append(sceneStyles);
 
@@ -317,7 +360,7 @@
     }
 
     #routeTrack(track, volume) {
-      if (typeof AudioContext !== "function" || location.protocol === "file" ||
+      if (typeof AudioContext !== "function" || location.protocol === "file:" ||
           new URL(track.audio.src).origin !== location.origin) return;
 
       try {
@@ -453,6 +496,7 @@
     #openingMusic;
     #openingBackground;
     #background = null;
+    #blackout;
     #backgroundRequest = 0;
     #exiting = false;
 
@@ -468,15 +512,15 @@
       stage.style.opacity = "0";
     }
 
-    // After awaiting exit() without a destination, enter again with an optional new backdrop.
-    async enter(lines, { background = this.#openingBackground, music = this.#openingMusic } = {}) {
+    // Use instant for a continuation with no stage or textbox fade.
+    async enter(lines, { background = this.#openingBackground, music = this.#openingMusic, instant = false } = {}) {
       this.#exiting = false;
       await this.setBackground(background, 0);
       if (this.#exiting) return;
-      await fadeElement(this.#stage, 0, 1, sceneTransitionDuration);
+      await fadeElement(this.#stage, 0, 1, instant ? 0 : sceneTransitionDuration);
       if (this.#exiting) return;
       this.setMusic(music);
-      await this.#dialogue.start(lines);
+      await this.#dialogue.start(lines, { instant });
     }
 
     async setBackground(background, duration = 1000) {
@@ -503,6 +547,19 @@
         await fadeElement(previous, 1, 0, duration);
       }
       previous?.remove();
+    }
+
+    // Cover or uncover the scene art while keeping the dialogue above it.
+    async fadeBlackout(covered = true) {
+      if (!this.#blackout) {
+        this.#blackout = document.createElement("div");
+        this.#blackout.className = "dialogue-scene-blackout";
+        this.#blackout.setAttribute("aria-hidden", "true");
+        this.#stage.append(this.#blackout);
+      }
+      const from = Number(getComputedStyle(this.#blackout).opacity);
+      const to = covered ? 1 : 0;
+      if (from !== to) await fadeElement(this.#blackout, from, to, sceneTransitionDuration);
     }
 
     setMusic(path, options) {
@@ -560,6 +617,12 @@
       const animation = character.animate(frames, { duration: characterShakeDuration });
       await waitForFade(animation);
       animation.cancel();
+    }
+
+    // Keep the current scene visible while the choice sound plays.
+    async goTo(destination) {
+      await new Promise((resolve) => window.setTimeout(resolve, seamlessNavigationDelay));
+      window.location.assign(destination);
     }
 
     async exit(destination, { keepMusic = false } = {}) {
@@ -738,7 +801,7 @@
 
     // Omit speaker for narration. A line's before callback can reveal art or play a scene effect.
     // An options entry accepts one to three { text, onSelect } choices.
-    async start(lines) {
+    async start(lines, { instant = false } = {}) {
       if (lines.some(({ options }) => options && (options.length < 1 || options.length > 3))) {
         throw new RangeError("Dialogue menus support one to three choices.");
       }
@@ -753,6 +816,7 @@
       this.#lines = lines;
       this.#lineIndex = -1;
       this.#state = "waiting";
+      this.toggleAttribute("data-instant", instant);
       this.hidden = false;
       this.#updateControls();
       const openingFade = this.#panel.getAnimations()[0];
