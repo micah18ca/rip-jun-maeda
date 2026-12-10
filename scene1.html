@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>love at first site</title>
+  <title>Love at First Site | Scene 1</title>
   <link rel="preload" href="./font.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./font.css">
   <style>
@@ -82,7 +82,12 @@
 
     .glyph.is-visible {
       opacity: 1;
-      animation: fade-in 90ms linear both;
+      animation: fade-in 45ms linear both;
+    }
+
+    .dialogue[data-ready] .glyph {
+      opacity: 1;
+      animation: none;
     }
 
     .choices {
@@ -98,15 +103,20 @@
     }
 
     .choice {
-      position: relative;
       justify-self: start;
       max-width: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
       cursor: pointer;
     }
 
-    .choice:hover span,
-    .choice input:focus-visible + span,
-    .choice input:checked + span {
+    .choice:hover,
+    .choice:focus-visible,
+    .choice[aria-pressed="true"] {
       text-decoration: underline;
       text-underline-offset: 0.16em;
     }
@@ -187,14 +197,8 @@
       <p class="speaker" aria-hidden="true" hidden></p>
       <p class="dialogue-text" aria-hidden="true"></p>
       <fieldset class="choices" aria-label="How will you spend the day?" hidden>
-        <label class="choice">
-          <input class="visually-hidden" type="radio" name="day-plan" value="inside">
-          <span>let's stay inside!</span>
-        </label>
-        <label class="choice">
-          <input class="visually-hidden" type="radio" name="day-plan" value="outside">
-          <span>let's...go outside...</span>
-        </label>
+        <button class="choice" id="stay-inside" type="button" aria-pressed="false">let's stay inside!</button>
+        <button class="choice" id="go-outside" type="button">let's...go outside...</button>
       </fieldset>
       <img class="end-heart" src="./images/endheart.png" width="131" height="119" alt="">
     </div>
@@ -221,6 +225,8 @@
       { speaker: "YOU", text: "now what am i gonna do with a whole free day to myself?" }
     ];
     const characterDelay = 44;
+    const voiceRamp = 0.008;
+    const scene = document.querySelector(".scene");
     const dialogue = document.querySelector(".dialogue");
     const dialogueText = document.querySelector(".dialogue-text");
     const advance = document.querySelector(".advance");
@@ -230,7 +236,25 @@
     const choices = document.querySelector(".choices");
     const voice = document.querySelector("#voice");
     const choiceHover = document.querySelector("#choice-hover");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const voiceContext = typeof AudioContext === "function" && location.protocol !== "file:"
+      ? new AudioContext() : null;
+    let voiceBuffer;
+    let activeVoice;
+    let mediaFadeTimer;
     let lineIndex = 0;
+    let finishTyping;
+
+    if (voiceContext) {
+      fetch(voice.src)
+        .then((response) => {
+          if (!response.ok) throw new Error("Could not load the dialogue sound");
+          return response.arrayBuffer();
+        })
+        .then((data) => voiceContext.decodeAudioData(data))
+        .then((buffer) => { voiceBuffer = buffer; })
+        .catch(() => {});
+    }
 
     bedroom.src = "./images/bg_bed2.png";
     const bedroomReady = bedroom.decode().catch(() => {
@@ -238,9 +262,84 @@
       return bedroom.decode().catch(() => {});
     });
 
+    function fadeMediaVoice(restart = false) {
+      window.clearInterval(mediaFadeTimer);
+      const finish = () => {
+        voice.pause();
+        voice.volume = 1;
+        if (restart) {
+          voice.currentTime = 0;
+          voice.play().catch(() => {});
+        }
+      };
+
+      if (voice.paused) {
+        finish();
+        return;
+      }
+
+      const initialVolume = voice.volume;
+      let stepsLeft = 3;
+      mediaFadeTimer = window.setInterval(() => {
+        stepsLeft -= 1;
+        voice.volume = initialVolume * stepsLeft / 3;
+        if (stepsLeft === 0) {
+          window.clearInterval(mediaFadeTimer);
+          mediaFadeTimer = window.setTimeout(finish, 4);
+        }
+      }, 4);
+    }
+
+    function fadeActiveVoice() {
+      if (!activeVoice) return;
+
+      const { source, gain, start, end, ramp } = activeVoice;
+      activeVoice = null;
+      const now = voiceContext.currentTime;
+      if (now >= end) return;
+
+      const currentGain = Math.min(1, (now - start) / ramp, (end - now) / ramp);
+      const stopAt = Math.min(now + ramp, end);
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(currentGain, now);
+      gain.linearRampToValueAtTime(0, stopAt);
+      source.stop(stopAt);
+    }
+
+    function playLetterSound() {
+      fadeActiveVoice();
+      if (!voiceBuffer || voiceContext.state !== "running") {
+        fadeMediaVoice(true);
+        return;
+      }
+      if (!voice.paused) fadeMediaVoice();
+
+      const source = voiceContext.createBufferSource();
+      const volume = voiceContext.createGain();
+      const gain = volume.gain;
+      const start = voiceContext.currentTime;
+      const end = start + voiceBuffer.duration;
+      const ramp = Math.min(voiceRamp, voiceBuffer.duration / 3);
+      source.buffer = voiceBuffer;
+      source.connect(volume);
+      volume.connect(voiceContext.destination);
+      gain.setValueAtTime(0, start);
+      gain.linearRampToValueAtTime(1, start + ramp);
+      gain.setValueAtTime(1, end - ramp);
+      gain.linearRampToValueAtTime(0, end);
+      activeVoice = { source, gain, start, end, ramp };
+      source.addEventListener("ended", () => {
+        source.disconnect();
+        volume.disconnect();
+        if (activeVoice?.source === source) activeVoice = null;
+      }, { once: true });
+      source.start(start);
+    }
+
     async function showLine() {
       dialogue.removeAttribute("data-ready");
       advance.setAttribute("aria-disabled", "true");
+      advance.setAttribute("aria-label", "Continue dialogue");
       dialogueText.replaceChildren();
 
       const line = lines[lineIndex];
@@ -264,44 +363,62 @@
       dialogueText.replaceChildren(...glyphs);
 
       let nextCharacter = 0;
+      let characterTimer;
+
+      function finishLine() {
+        if (finishTyping !== skipLine) return;
+        finishTyping = null;
+        dialogue.setAttribute("data-ready", "");
+        advance.setAttribute("aria-label", "Continue dialogue");
+        announcement.textContent = line.speaker ? line.speaker + ": " + line.text : line.text;
+      }
+
+      function skipLine() {
+        window.clearTimeout(characterTimer);
+        fadeActiveVoice();
+        fadeMediaVoice();
+        finishLine();
+      }
+
       function revealNext() {
         const glyph = glyphs[nextCharacter];
         glyph.classList.add("is-visible");
-
-        if (glyph.textContent.trim()) {
-          voice.currentTime = 0;
-          voice.play().catch(() => {});
-        }
+        if (glyph.textContent.trim()) playLetterSound();
 
         nextCharacter += 1;
         if (nextCharacter < glyphs.length) {
-          window.setTimeout(revealNext, characterDelay);
+          characterTimer = window.setTimeout(revealNext, characterDelay);
           return;
         }
 
-        const finishLine = () => {
-          dialogue.setAttribute("data-ready", "");
-          advance.setAttribute("aria-disabled", "false");
-          announcement.textContent = line.speaker ? line.speaker + ": " + line.text : line.text;
-        };
         Promise.resolve(glyph.getAnimations()[0]?.finished).then(finishLine, finishLine);
       }
 
+      finishTyping = skipLine;
+      advance.setAttribute("aria-disabled", "false");
+      advance.setAttribute("aria-label", "Finish displaying this line");
       revealNext();
     }
 
     advance.addEventListener("click", (event) => {
+      if (voiceContext?.state === "suspended") voiceContext.resume().catch(() => {});
+      if (finishTyping) {
+        finishTyping();
+        return;
+      }
       if (advance.getAttribute("aria-disabled") === "true") return;
 
       lineIndex += 1;
       if (lineIndex === lines.length) {
+        fadeActiveVoice();
+        fadeMediaVoice();
         dialogue.removeAttribute("data-ready");
         dialogueText.replaceChildren();
         speaker.hidden = true;
         announcement.textContent = "";
         advance.remove();
         choices.hidden = false;
-        if (event.detail === 0) choices.querySelector("input").focus({ preventScroll: true });
+        if (event.detail === 0) choices.querySelector(".choice").focus({ preventScroll: true });
         return;
       }
 
@@ -315,6 +432,26 @@
         choiceHover.play().catch(() => {});
       });
     }
+
+    const insideChoice = document.querySelector("#stay-inside");
+    insideChoice.addEventListener("click", () => insideChoice.setAttribute("aria-pressed", "true"));
+
+    document.querySelector("#go-outside").addEventListener("click", async () => {
+      dialogue.remove();
+      fadeActiveVoice();
+      fadeMediaVoice();
+      const exitFade = scene.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 1000,
+        easing: reducedMotion.matches ? "steps(1, start)" : "ease-in-out",
+        fill: "forwards"
+      });
+      await exitFade.finished.catch(() => {});
+      window.location.assign("./scene18.html");
+    }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && !dialogue.isConnected) window.location.reload();
+    });
 
     const dialogueReveal = dialogue.getAnimations()[0];
     Promise.all([document.fonts.ready, dialogueReveal?.finished.catch(() => {})]).then(showLine);
