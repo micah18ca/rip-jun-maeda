@@ -74,7 +74,7 @@
 
     .glyph.is-visible {
       opacity: 1;
-      animation: fade-in 45ms linear both;
+      animation: fade-in 20ms linear both;
     }
 
     .dialogue[data-ready] .glyph {
@@ -223,7 +223,7 @@
   const seamlessNavigationDelay = 2000;
   const characterSlideDuration = 2000;
   const characterShakeDuration = 1000;
-  const typingInterval = 40;
+  const typingInterval = 12;
   const backgroundMusicVolume = 0.5;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sceneStyles = document.createElement("style");
