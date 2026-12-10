@@ -68,7 +68,8 @@
     const jax = stage.querySelector("#jax");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const laptopBackground = {
-      src: "./images/bg_laptop_tdac.png",
+      src: "./images/bg_laptop_tdac",
+      fallback: "./images/bg_laptop_tdac.png",
       alt: "A laptop showing The Amazing Digital Circus."
     };
     const bedroomBackground = {
@@ -77,7 +78,7 @@
       alt: "A pink bedroom with a guitar, houseplants, and a city view."
     };
     const routeMusic = "./music/yes this is a route.mp3";
-    const revealMusic = "./music/will my feelings reach you.mp3";
+    const revealMusic = "./music/welcome to earth.mp3";
     const unknownSpeaker = "???";
     const jaxSpeaker = "JAX";
     const jaxVoice = "./sounds/speak_jax.mp3";
@@ -98,10 +99,42 @@
       }
     }
 
+    const confessLines = [
+      { text: "without giving it any second thought, you blurt." },
+      { speaker: "YOU", text: "i am madly in love with you." },
+      { speaker: jaxSpeaker, voice: jaxVoice, text: "um, excuse me? we just met" },
+      { speaker: "YOU", text: "you just don’t get it do you, dummy?" },
+      { speaker: "YOU", text: "it was always you." },
+      { text: "seeing jax reminds you of the comfort he provided you in your lowest of times" },
+      { text: "when you failed your anatomy test, it was jax who told you you’d be okay" },
+      { text: "when your dog bubba was hit by a truck, it was jax who stayed by your side" },
+      { text: "last week, when you couldn’t get up and get your amazon package, it was your custom commissioned jax alarm clock that went off and motivated you to get up and get it" },
+      { speaker: jaxSpeaker, voice: jaxVoice, text: "???" },
+      { text: "you subtly make your way closer to jax" },
+      { speaker: jaxSpeaker, voice: jaxVoice, text: "why don’t you come over here and give mama some sugar?" },
+      { text: "as you make your way closer, you open your arms, close your eyes and pout your lips" },
+      { text: "there’s a moment of silence until you hear it." },
+      { text: "crash!" },
+      { text: "jax has jumped out of your window" },
+      { text: "upon rushing to your window, you see she’s already gotten up and began running away into the street" },
+      { text: "a runaway truck comes from her side and kills her" },
+      { text: "you lose" }
+    ];
+
+    const runAwayLines = [
+      { text: "without a second thought, you rush out of your own apartment" },
+      { speaker: "YOU", text: "even if i’m high, characters coming out of laptops doesn’t happen!" },
+      { speaker: "YOU", text: "this is too crazy!" },
+      { text: "you run out in front of your apartment" },
+      { text: "as you catch your breath, you hear a loud horn coming from behind" },
+      { text: "a truck destroys you" },
+      { text: "you lose" }
+    ];
+
     const returnLines = [
       { text: "as you're making your way back to the room" },
       { text: "you see a long purple arm crawling out of your laptop screen" },
-      { text: "naturally, you freeze in place and just let this happen" },
+      { text: "naturally, you freeze in place and watch let this happen" },
       { text: ". . ." },
       { text: "the long purple arm latches onto your bed frame and pulls itself out of the screen" },
       { speaker: "YOU", text: "holy bill cipher" },
@@ -142,9 +175,9 @@
       },
       {
         options: [
-          { text: "confess your love" },
+          { text: "confess your love", onSelect: () => dialogue.start(confessLines) },
           { text: "talk back", onSelect: () => scene.exit("./scene7.html") },
-          { text: "run away", onSelect: () => scene.exit("./scene10.html") }
+          { text: "run away", onSelect: () => dialogue.start(runAwayLines) }
         ]
       }
     ];
