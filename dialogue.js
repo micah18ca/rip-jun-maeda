@@ -218,7 +218,7 @@
   const characterSlideDuration = 2000;
   const characterShakeDuration = 1000;
   const typingInterval = 40;
-  const backgroundMusicVolume = 0.25;
+  const backgroundMusicVolume = 0.5;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sceneStyles = document.createElement("style");
   sceneStyles.textContent = `
@@ -305,12 +305,12 @@
     #switching = null;
     #gesture;
 
-    #createTrack(src) {
+    #createTrack(src, volume = backgroundMusicVolume) {
       const audio = new Audio(src);
       audio.preload = "auto";
       audio.loop = true;
-      audio.volume = backgroundMusicVolume;
-      return { audio, source: null, gain: null, primed: false };
+      audio.volume = volume;
+      return { audio, volume, source: null, gain: null, primed: false };
     }
 
     #dispose(track) {
@@ -340,9 +340,10 @@
       this.#context.resume().catch(() => {});
     }
 
-    prime(path) {
+    prime(path, { restart = false } = {}) {
       const src = assetUrl(path);
-      if ([this.#prepared, this.#pending, this.#current].some((track) => track?.audio.src === src)) return;
+      if (this.#prepared?.audio.src === src) return;
+      if (!restart && [this.#pending, this.#current].some((track) => track?.audio.src === src)) return;
       this.#dispose(this.#prepared);
       const track = this.#createTrack(src);
       this.#prepared = track;
@@ -354,18 +355,25 @@
       track.audio.play().catch(() => {});
     }
 
-    set(path) {
+    set(path, { volume } = {}) {
       const src = path ? assetUrl(path) : null;
       const requested = this.#switching ? this.#pending : this.#current;
-      if ((requested?.audio.src ?? null) === src) return this.#switching ?? Promise.resolve();
+      if ((requested?.audio.src ?? null) === src) {
+        if (requested && volume !== undefined) {
+          requested.volume = volume;
+          if (!requested.primed) setTrackVolume(requested, volume);
+        }
+        return this.#switching ?? Promise.resolve();
+      }
 
       let next = null;
       if (src) {
         if (this.#prepared?.audio.src === src) {
           next = this.#prepared;
           this.#prepared = null;
+          if (volume !== undefined) next.volume = volume;
         } else {
-          next = this.#createTrack(src);
+          next = this.#createTrack(src, volume);
         }
       }
       this.#gesture?.abort();
@@ -384,25 +392,36 @@
       }
 
       this.#pending = next;
-      this.#switching = fadeOutMusic(this.#current).then(() => {
+      const switching = fadeOutMusic(this.#current).then(() => {
+        if (this.#switching !== switching) return;
         this.#dispose(this.#current);
         this.#current = this.#pending;
         this.#pending = null;
         this.#switching = null;
         this.#playCurrent();
       });
-      return this.#switching;
+      this.#switching = switching;
+      return switching;
+    }
+
+    cut() {
+      this.#gesture?.abort();
+      for (const track of [this.#current, this.#pending, this.#prepared]) this.#dispose(track);
+      this.#current = null;
+      this.#pending = null;
+      this.#prepared = null;
+      this.#switching = null;
     }
 
     #playCurrent() {
       const track = this.#current;
       if (!track) return;
-      if (!track.gain) this.#routeTrack(track, backgroundMusicVolume);
+      if (!track.gain) this.#routeTrack(track, track.volume);
       else if (this.#context.state !== "running") this.#context.resume().catch(() => {});
       if (track.primed) {
         track.primed = false;
         track.audio.currentTime = 0;
-        setTrackVolume(track, backgroundMusicVolume);
+        setTrackVolume(track, track.volume);
         track.audio.muted = false;
       }
       track.audio.play().then(
@@ -490,13 +509,17 @@
       previous?.remove();
     }
 
-    setMusic(path) {
-      return this.#music.set(path);
+    setMusic(path, options) {
+      return this.#music.set(path, options);
     }
 
     // Call during a click before awaiting a transition. Enter with the same music path.
-    primeMusic(path) {
-      this.#music.prime(path);
+    primeMusic(path, options) {
+      this.#music.prime(path, options);
+    }
+
+    cutMusic() {
+      this.#music.cut();
     }
 
     // Await in a line's before callback to hold dialogue until the two-second slide finishes.
