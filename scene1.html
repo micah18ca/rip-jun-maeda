@@ -86,11 +86,14 @@
           {
             text: "let's stay inside!",
             onSelect: async () => {
-              await scene.exit();
+              const music = "./music/welcome to earth.mp3";
+              // Request playback while the choice click can still authorize audio.
+              scene.setMusic(music);
+              await scene.exit(undefined, { keepMusic: true });
               stage.setAttribute("aria-label", "Laptop scene");
               await scene.enter(laptopLines, {
                 background: laptopBackground,
-                music: "./music/welcome to earth.mp3"
+                music
               });
             }
           },
