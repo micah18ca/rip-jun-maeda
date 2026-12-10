@@ -37,7 +37,90 @@
     };
     const mallMusic = "./music/mall.mp3";
     const revealMusic = "./music/will my feelings reach you.mp3";
+    const usagiVoice = "./sounds/speak_usagi.mp3";
+    const workerVoice = "./sounds/speak_user.mp3";
     let scene;
+
+    const usagiLine = (text) => ({ speaker: "USAGI", voice: usagiVoice, text });
+    const workerLine = (text) => ({ speaker: "WORKER", voice: workerVoice, text });
+    const fadeToBlack = () => Promise.all([scene.fadeBlackout(), scene.setMusic(null)]);
+    const failureEnding = { text: "you are dead" };
+
+    function redirectTo(destination) {
+      return {
+        text: "",
+        before: () => {
+          dialogue.close();
+          scene.cutMusic();
+          window.location.assign(destination);
+        }
+      };
+    }
+
+    const tellUsagiOffLines = [
+      { speaker: "YOU", text: "you know what usagi? it’s time for you to open your eyes." },
+      { text: "usagi turns around confused" },
+      usagiLine("ha?"),
+      { speaker: "YOU", text: "kate’s gonna leave your ass. she told me so." },
+      usagiLine("…ha?"),
+      { text: "wait what?" },
+      { text: "what the hell am i talking about?" },
+      { text: "and who is kate?" },
+      { text: "before you could even realize what you just said, usagi swallows you whole" },
+      failureEnding,
+      redirectTo("./loser.html")
+    ];
+
+    const buyHisMealLines = [
+      { speaker: "YOU", text: "i’ll pay for his meal" },
+      { text: "usagi turns around confused" },
+      usagiLine("ha?"),
+      { speaker: "YOU", text: "how much is it?" },
+      workerLine("the total is $1,392.67"),
+      { speaker: "YOU", text: "dude, what the fuck? what the hell did he order??" },
+      workerLine("we just went with whatever seemed right for 10 orders of our entire menu"),
+      { speaker: "YOU", text: "—??!!" },
+      { text: "you shoot usagi a side eye" },
+      usagiLine("ha?"),
+      { text: "usagi’s expression has not changed but he is leaning against the wall" },
+      { text: "sigh" },
+      { speaker: "YOU", text: "you’re lucky my fasfa hit this morning" },
+      { text: "as you pull out your chase savings card, usagi swallows you whole" },
+      failureEnding,
+      redirectTo("./loser.html")
+    ];
+
+    const patHimLines = [
+      { text: "before usagi can acknowledge you behind, you approach him" },
+      { text: "you stroke his big fat head" },
+      usagiLine("ha?"),
+      { text: "your hand sinks into the fur" },
+      { text: "despite the smell of expired syrup enveloping your nostrils, this is nice" },
+      { speaker: "YOU", text: "よしよし" },
+      { speaker: "YOU", text: "大丈夫です" },
+      { text: "usagi turns around confused" },
+      { text: "but before usagi could eat you, he stops" },
+      { text: "he seems to be dazed a bit" },
+      { text: "it seems that he is so comforted by your touch, he’s settled down" },
+      { text: "usagi drifts to sleep whilst held in your touch" },
+      { text: "you take him to one of the seats to rest" },
+      { text: "after setting him down u try to leave but he crawls onto your lap" },
+      usagiLine("i…i think i’m madly in love with you."),
+      { speaker: "YOU", text: "oh shucks well, i-i don’t know how to feel about—" },
+      usagiLine("just kiss me with that hot mouth"),
+      { text: "before you can figure out what’s going on, usagi looks like they’re going in for a big smooch" },
+      { text: "what happened to first dates?" },
+      { text: "not even dinner first?" },
+      { text: "oh, you know what" },
+      { text: "screw it! it’s my life!" },
+      { text: "you pucker up" },
+      { text: "gulp!", before: fadeToBlack },
+      { text: "usagi swallowed you whole" },
+      { text: "…" },
+      { text: "you died" },
+      { text: "…but with a technicality you did find love." },
+      redirectTo("./win2.html")
+    ];
 
     const foodCourtLines = [
       { text: "you stumble around the mall until you find the food court" },
@@ -65,13 +148,13 @@
       { text: "as you try to enter the line at tokyo grill you notice there’s a commotion at the register" },
       {
         speaker: "???",
-        voice: "./sounds/speak_usagi.mp3",
+        voice: usagiVoice,
         text: "two dolla two dolla",
-        before: () => Promise.all([scene.fadeBlackout(), scene.setMusic(null)])
+        before: fadeToBlack
       },
       {
         speaker: "WORKER",
-        voice: "./sounds/speak_user.mp3",
+        voice: workerVoice,
         text: "no, for the last time. you can’t just try and negotiate a deal with us that’s not how any of this works at all"
       },
       {
@@ -91,9 +174,9 @@
       { speaker: "YOU", text: "...what should i do?" },
       {
         options: [
-          { text: "tell usagi off" },
-          { text: "buy his meal" },
-          { text: "pet him" }
+          { text: "tell usagi off", onSelect: () => dialogue.start(tellUsagiOffLines, { instant: true }) },
+          { text: "buy his meal", onSelect: () => dialogue.start(buyHisMealLines, { instant: true }) },
+          { text: "pat him", onSelect: () => dialogue.start(patHimLines, { instant: true }) }
         ]
       }
     ];
