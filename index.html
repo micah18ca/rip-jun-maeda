@@ -154,30 +154,30 @@
     <p class="site-credit">dma final by micah y</p>
   </main>
   <audio id="entry-sound" src="sounds/enter.mp3" preload="auto"></audio>
-  <audio id="title-music" src="music/title.mp3" preload="auto"></audio>
+  <audio id="title-music" src="music/title.mp3" preload="auto" loop></audio>
+  <audio id="hover-sound" src="sounds/hover.mp3" preload="auto"></audio>
   <script>
     const entryScreen = document.querySelector(".entry-screen");
     const landing = document.querySelector("main");
     const entrySound = document.querySelector("#entry-sound");
     const titleMusic = document.querySelector("#title-music");
+    const hoverSound = document.querySelector("#hover-sound");
     const playButton = document.querySelector(".play");
     const playArtwork = playButton.querySelector("img");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let playFeedback;
 
+    titleMusic.volume = 0.5;
+
     entryScreen.addEventListener("click", async (event) => {
       entrySound.play().catch(() => {});
-      titleMusic.play().catch(() => {});
+      entryScreen.querySelector("span").hidden = true;
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
 
+      titleMusic.play().catch(() => {});
       if (!reducedMotion.matches) {
-        const fade = [{ opacity: 1 }, { opacity: 0 }];
-        entryScreen.querySelector("span").animate(fade, {
-          duration: 220,
-          easing: "ease-out",
-          fill: "forwards"
-        });
-        const reveal = entryScreen.animate(fade, {
-          duration: 480,
+        const reveal = entryScreen.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 750,
           easing: "ease-in-out",
           fill: "forwards"
         });
@@ -188,6 +188,13 @@
       entryScreen.remove();
       if (event.detail === 0) playButton.focus({ preventScroll: true });
     }, { once: true });
+
+    playButton.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "touch") return;
+
+      hoverSound.currentTime = 0;
+      hoverSound.play().catch(() => {});
+    });
 
     playButton.addEventListener("click", () => {
       if (reducedMotion.matches) return;
