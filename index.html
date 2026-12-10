@@ -45,6 +45,13 @@
       cursor: pointer;
     }
 
+    .scene-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: #000;
+    }
+
     .entry-screen:focus-visible span {
       text-decoration: underline;
       text-underline-offset: 0.22em;
@@ -153,31 +160,44 @@
     </button>
     <p class="site-credit">dma final by micah y</p>
   </main>
+  <div class="scene-transition" aria-hidden="true" hidden></div>
   <audio id="entry-sound" src="sounds/enter.mp3" preload="auto"></audio>
   <audio id="title-music" src="music/title.mp3" preload="auto" loop></audio>
   <audio id="hover-sound" src="sounds/hover.mp3" preload="auto"></audio>
+  <audio id="choose-sound" src="sounds/choose.mp3" preload="auto"></audio>
   <script>
+    const fadeDuration = 750;
     const entryScreen = document.querySelector(".entry-screen");
+    const entryPrompt = entryScreen.querySelector("span");
+    const sceneTransition = document.querySelector(".scene-transition");
     const landing = document.querySelector("main");
     const entrySound = document.querySelector("#entry-sound");
     const titleMusic = document.querySelector("#title-music");
     const hoverSound = document.querySelector("#hover-sound");
+    const chooseSound = document.querySelector("#choose-sound");
     const playButton = document.querySelector(".play");
     const playArtwork = playButton.querySelector("img");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let playFeedback;
 
     titleMusic.volume = 0.5;
 
     entryScreen.addEventListener("click", async (event) => {
       entrySound.play().catch(() => {});
-      entryScreen.querySelector("span").hidden = true;
-      await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      if (!reducedMotion.matches) {
+        const promptFade = entryPrompt.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: fadeDuration,
+          easing: "ease-in-out",
+          fill: "forwards"
+        });
+        await promptFade.finished.catch(() => {});
+      }
+      entryPrompt.hidden = true;
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
 
       titleMusic.play().catch(() => {});
       if (!reducedMotion.matches) {
         const reveal = entryScreen.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 750,
+          duration: fadeDuration,
           easing: "ease-in-out",
           fill: "forwards"
         });
@@ -197,18 +217,45 @@
     });
 
     playButton.addEventListener("click", () => {
-      if (reducedMotion.matches) return;
+      chooseSound.play().catch(() => {});
+      landing.inert = true;
+      sceneTransition.hidden = false;
 
-      playFeedback?.cancel();
-      playFeedback = playArtwork.animate(
-        [
-          { transform: "scale(1)" },
-          { transform: "scale(0.93)", offset: 0.3 },
-          { transform: "scale(1.07)", offset: 0.65 },
-          { transform: "scale(1)" }
-        ],
-        { duration: 360, easing: "ease-out" }
-      );
+      const startVolume = titleMusic.volume;
+      const fadeStart = performance.now();
+      function fadeMusic() {
+        const elapsed = performance.now() - fadeStart;
+        const remaining = Math.max(0, 1 - elapsed / fadeDuration);
+        titleMusic.volume = startVolume * remaining;
+        if (remaining > 0) window.requestAnimationFrame(fadeMusic);
+      }
+      window.requestAnimationFrame(fadeMusic);
+
+      if (!reducedMotion.matches) {
+        playArtwork.animate(
+          [
+            { transform: "scale(1)" },
+            { transform: "scale(0.93)", offset: 0.3 },
+            { transform: "scale(1.07)", offset: 0.65 },
+            { transform: "scale(1)" }
+          ],
+          { duration: 360, easing: "ease-out" }
+        );
+        sceneTransition.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: fadeDuration,
+          easing: "ease-in-out",
+          fill: "forwards"
+        });
+      }
+
+      window.setTimeout(() => {
+        titleMusic.pause();
+        window.location.assign("./scene1.html");
+      }, 1000);
+    }, { once: true });
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && !sceneTransition.hidden) window.location.reload();
     });
   </script>
 </body>
