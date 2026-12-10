@@ -2,6 +2,7 @@
 // Link font.css for the site's font. Call start() with { speaker, text } lines and
 // { options: [{ text, onSelect }] } menus. Use line.before for a scene transition.
 // Set line.sfx to a sound file to play beside the typing and background audio.
+// Set line.voice to use a different typing sound for that line.
 (() => {
   const assetUrl = (path) => new URL(path, scriptUrl).href;
   const scriptUrl = document.currentScript.src;
@@ -586,11 +587,10 @@
     #active;
     #mediaTimer;
 
-    constructor(media) {
+    constructor(media, context) {
       this.#media = media;
-      if (typeof AudioContext !== "function" || location.protocol === "file:") return;
-
-      this.#context = new AudioContext();
+      this.#context = context;
+      if (!context) return;
       fetch(media.src)
         .then((response) => {
           if (!response.ok) throw new Error("Could not load the dialogue sound");
@@ -694,6 +694,9 @@
     #advance;
     #announcement;
     #voice;
+    #defaultVoice;
+    #voiceContext;
+    #voices = new Map();
     #hoverSound;
     #chooseSound;
     #lineSounds = new Set();
@@ -719,7 +722,11 @@
       this.#choices = shadow.querySelector(".choices");
       this.#advance = shadow.querySelector(".advance");
       this.#announcement = shadow.querySelector("[role='status']");
-      this.#voice = new TypingVoice(shadow.querySelector(".voice"));
+      if (typeof AudioContext === "function" && location.protocol !== "file:") {
+        this.#voiceContext = new AudioContext();
+      }
+      this.#defaultVoice = new TypingVoice(shadow.querySelector(".voice"), this.#voiceContext);
+      this.#voice = this.#defaultVoice;
       this.#hoverSound = shadow.querySelector(".hover-sound");
       this.#chooseSound = shadow.querySelector(".choose-sound");
       this.#advance.addEventListener("click", this.#handleAdvance);
@@ -743,6 +750,11 @@
 
       this.close();
       const run = this.#run;
+      for (const { voice } of lines) {
+        if (voice && !this.#voices.has(voice)) {
+          this.#voices.set(voice, new TypingVoice(new Audio(assetUrl(voice)), this.#voiceContext));
+        }
+      }
       this.#lines = lines;
       this.#lineIndex = -1;
       this.#state = "waiting";
@@ -764,6 +776,7 @@
       this.#glyphs = [];
       window.clearTimeout(this.#timer);
       this.#voice.stop();
+      this.#voice = this.#defaultVoice;
       for (const sound of this.#lineSounds) sound.pause();
       this.#lineSounds.clear();
       this.#resetPanel();
@@ -853,6 +866,7 @@
         this.#showChoices(line.options, fromKeyboard);
         return;
       }
+      this.#voice = this.#voices.get(line.voice) ?? this.#defaultVoice;
 
       this.#state = "waiting";
       this.#updateControls();
