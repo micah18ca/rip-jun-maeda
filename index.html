@@ -16,9 +16,9 @@
       background-color: #FFB5D5;
       /* The tile uses #FF9BC6 and #FFB5D5. The tile repeats at the scale shown in the reference. */
       background-image: url("images/bg.png");
-      --stripe-tile-size: 211.2px;
+      --stripe-tile-size: clamp(211.2px, 23vw, 316.8px);
       background-size: var(--stripe-tile-size) var(--stripe-tile-size);
-      animation: drift-right 36s linear infinite;
+      animation: drift-right 54s linear infinite;
       image-rendering: pixelated;
     }
 
@@ -61,28 +61,29 @@
       position: relative;
       box-sizing: border-box;
       display: grid;
-      grid-template-rows: 1fr auto 1fr;
-      justify-items: center;
+      place-items: center;
       min-height: 100vh;
       min-height: 100dvh;
       padding: 24px;
+      padding-block-end: calc(24px + min(6.2dvh, 70px));
+    }
+
+    .title-menu {
+      display: grid;
+      justify-items: center;
+      width: min(100%, clamp(760px, 55.6vw, 1140px), 140dvh);
+      gap: clamp(28px, min(4.65vw, 8.6dvh), 96px);
     }
 
     .logo {
       display: block;
       width: 100%;
-      grid-row: 2;
-      align-self: center;
-      max-width: 664px;
       height: auto;
       animation: hover 4s ease-in-out infinite;
     }
 
     .play {
-      grid-row: 3;
-      align-self: start;
-      width: clamp(142px, 30vw, 178px);
-      margin-block-start: clamp(28px, 7.35vh, 51px);
+      width: clamp(142px, 26.8%, 306px);
       padding: 0;
       border: 0;
       background: transparent;
@@ -114,11 +115,11 @@
 
     .site-credit {
       position: absolute;
-      inset-inline-start: max(14px, env(safe-area-inset-left));
-      inset-block-end: max(10px, env(safe-area-inset-bottom));
+      inset-inline-start: max(clamp(14px, 1.03vw, 21px), env(safe-area-inset-left));
+      inset-block-end: max(clamp(10px, 0.74vw, 15px), env(safe-area-inset-bottom));
       margin: 0;
       color: #692040;
-      font-size: 0.875rem;
+      font-size: clamp(0.875rem, 1.03vw, 1.3125rem);
       line-height: 1;
     }
 
@@ -152,12 +153,14 @@
 <body>
   <button class="entry-screen" type="button"><span>click to enter</span></button>
   <main inert>
-    <img class="logo"
-         src="images/logo.png"
-         width="605" height="246" alt="Love at First Site">
-    <button class="play" type="button" aria-label="Play">
-      <img src="images/play.png" width="404" height="179" alt="">
-    </button>
+    <div class="title-menu">
+      <img class="logo"
+           src="images/logo.png"
+           width="605" height="246" alt="Love at First Site">
+      <button class="play" type="button" aria-label="Play">
+        <img src="images/play.png" width="404" height="179" alt="">
+      </button>
+    </div>
     <p class="site-credit">dma final by micah y</p>
   </main>
   <div class="scene-transition" aria-hidden="true" hidden></div>
